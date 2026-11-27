@@ -1,4 +1,5 @@
-import { sql } from "@/lib/db";
+import { get as getBlob, put as putBlob } from "@vercel/blob";
+import { isBlobStorageConfigured, resolveDatabaseUrl, sql } from "@/lib/db";
 import type {
   AcType,
   AvailabilityPayload,
@@ -7,6 +8,14 @@ import type {
   PgSettings,
   RoomGender,
 } from "@/lib/types";
+
+const BLOB_STATE_PATH = "house78/state.json";
+
+interface BlobState {
+  settings: PgSettings;
+  rooms: PgRoom[];
+  nextRoomId: number;
+}
 
 interface SettingsRow {
   headline: string;
@@ -36,6 +45,204 @@ interface RoomRow {
   is_active: boolean;
   sort_order: number;
   updated_at: string | Date;
+}
+
+function shouldUseBlobBackend(): boolean {
+  return resolveDatabaseUrl() === "" && isBlobStorageConfigured();
+}
+
+function defaultBlobState(): BlobState {
+  const now = new Date().toISOString();
+  return {
+    settings: {
+      headline: "TO-LET",
+      propertyName: "House No. 78 PG",
+      subtitle: "PG FOR BOYS / GIRLS",
+      address: "House No. 78, Modern Valley, Khanpur, Near CU",
+      landmark: "Walking distance from Chandigarh University route & Khanpur market",
+      mapsUrl: "https://maps.google.com/?q=Modern+Valley+Khanpur+Near+Chandigarh+University",
+      phonePrimary: "7986988970",
+      phoneSecondary: "9646103945",
+      overallStatus: "available",
+      announcement:
+        "Admissions open for Chandigarh University students — immediate move-in available.",
+      amenities: [
+        "High-Speed Wi-Fi",
+        "Homely Meals (3 Times)",
+        "RO Drinking Water",
+        "24x7 Power Backup",
+        "CCTV Security",
+        "Attached Washrooms",
+        "Study Table & Almirah",
+        "Two-Wheeler Parking",
+      ],
+      updatedAt: now,
+    },
+    rooms: [
+      {
+        id: 1,
+        title: "Double Sharing (AC)",
+        gender: "boys",
+        acType: "AC",
+        totalBeds: 4,
+        availableBeds: 2,
+        monthlyRent: 7500,
+        securityDeposit: 3000,
+        highlights: "Attached bath, balcony, study desk, Wi-Fi & meals included",
+        isActive: true,
+        sortOrder: 1,
+        updatedAt: now,
+      },
+      {
+        id: 2,
+        title: "Triple Sharing (Non-AC)",
+        gender: "boys",
+        acType: "Non-AC",
+        totalBeds: 6,
+        availableBeds: 3,
+        monthlyRent: 6000,
+        securityDeposit: 2500,
+        highlights: "Spacious ventilated room, cooler-ready, Wi-Fi & meals included",
+        isActive: true,
+        sortOrder: 2,
+        updatedAt: now,
+      },
+      {
+        id: 3,
+        title: "Single Private Room",
+        gender: "boys",
+        acType: "AC",
+        totalBeds: 2,
+        availableBeds: 1,
+        monthlyRent: 10500,
+        securityDeposit: 5000,
+        highlights: "Private room with attached washroom, quiet study corner",
+        isActive: true,
+        sortOrder: 3,
+        updatedAt: now,
+      },
+      {
+        id: 4,
+        title: "Double Sharing (AC)",
+        gender: "girls",
+        acType: "AC",
+        totalBeds: 4,
+        availableBeds: 2,
+        monthlyRent: 7500,
+        securityDeposit: 3000,
+        highlights: "Secure floor, attached washroom, wardrobe, Wi-Fi & homely food",
+        isActive: true,
+        sortOrder: 1,
+        updatedAt: now,
+      },
+      {
+        id: 5,
+        title: "Triple Sharing (Cooler)",
+        gender: "girls",
+        acType: "Cooler",
+        totalBeds: 6,
+        availableBeds: 2,
+        monthlyRent: 6200,
+        securityDeposit: 2500,
+        highlights: "Bright airy room, individual almirah, RO water & 3 meals",
+        isActive: true,
+        sortOrder: 2,
+        updatedAt: now,
+      },
+      {
+        id: 6,
+        title: "Single Private Room",
+        gender: "girls",
+        acType: "Non-AC",
+        totalBeds: 2,
+        availableBeds: 0,
+        monthlyRent: 9500,
+        securityDeposit: 4000,
+        highlights: "Independent room with balcony & attached bathroom",
+        isActive: true,
+        sortOrder: 3,
+        updatedAt: now,
+      },
+    ],
+    nextRoomId: 7,
+  };
+}
+
+async function readBlobState(): Promise<BlobState> {
+  try {
+    const result = await getBlob(BLOB_STATE_PATH, {
+      access: "private",
+      useCache: false,
+    });
+    if (result && result.statusCode === 200) {
+      const text = await new Response(result.stream).text();
+      const parsed = JSON.parse(text) as BlobState;
+      if (parsed && parsed.settings && Array.isArray(parsed.rooms)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fall through to seed default state when the blob does not exist yet
+  }
+  const initial = defaultBlobState();
+  await writeBlobState(initial).catch(() => {});
+  return initial;
+}
+
+async function writeBlobState(state: BlobState): Promise<void> {
+  await putBlob(BLOB_STATE_PATH, JSON.stringify(state), {
+    access: "private",
+    allowOverwrite: true,
+    addRandomSuffix: false,
+    contentType: "application/json",
+  });
+}
+
+function buildPayload(
+  settings: PgSettings,
+  rooms: PgRoom[],
+  includeInactive: boolean,
+): AvailabilityPayload {
+  const sorted = [...rooms].sort((a, b) => {
+    if (a.gender !== b.gender) return a.gender.localeCompare(b.gender);
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    return a.id - b.id;
+  });
+  const visible = includeInactive ? sorted : sorted.filter((r) => r.isActive);
+  const activeRooms = sorted.filter((r) => r.isActive);
+
+  let boysAvailableBeds = 0;
+  let boysTotalBeds = 0;
+  let girlsAvailableBeds = 0;
+  let girlsTotalBeds = 0;
+  let startingRent: number | null = null;
+
+  for (const room of activeRooms) {
+    if (room.gender === "boys") {
+      boysAvailableBeds += room.availableBeds;
+      boysTotalBeds += room.totalBeds;
+    } else {
+      girlsAvailableBeds += room.availableBeds;
+      girlsTotalBeds += room.totalBeds;
+    }
+    if (startingRent === null || room.monthlyRent < startingRent) {
+      startingRent = room.monthlyRent;
+    }
+  }
+
+  return {
+    settings,
+    rooms: visible,
+    summary: {
+      boysAvailableBeds,
+      boysTotalBeds,
+      girlsAvailableBeds,
+      girlsTotalBeds,
+      totalAvailableBeds: boysAvailableBeds + girlsAvailableBeds,
+      totalBeds: boysTotalBeds + girlsTotalBeds,
+      startingRent,
+    },
+  };
 }
 
 function parseAmenities(raw: unknown): string[] {
@@ -96,6 +303,11 @@ function mapRoom(row: RoomRow): PgRoom {
 }
 
 export async function getAvailability(includeInactive = false): Promise<AvailabilityPayload> {
+  if (shouldUseBlobBackend()) {
+    const state = await readBlobState();
+    return buildPayload(state.settings, state.rooms, includeInactive);
+  }
+
   const settingsRows = await sql<SettingsRow>(
     `SELECT headline, property_name, subtitle, address, landmark, maps_url,
             phone_primary, phone_secondary, overall_status, announcement, amenities, updated_at
@@ -116,54 +328,13 @@ export async function getAvailability(includeInactive = false): Promise<Availabi
   }
 
   const roomRows = await sql<RoomRow>(
-    includeInactive
-      ? `SELECT id, title, gender, ac_type, total_beds, available_beds, monthly_rent,
-                security_deposit, highlights, is_active, sort_order, updated_at
-         FROM room_listings
-         ORDER BY gender ASC, sort_order ASC, id ASC`
-      : `SELECT id, title, gender, ac_type, total_beds, available_beds, monthly_rent,
-                security_deposit, highlights, is_active, sort_order, updated_at
-         FROM room_listings
-         WHERE is_active = TRUE
-         ORDER BY gender ASC, sort_order ASC, id ASC`,
+    `SELECT id, title, gender, ac_type, total_beds, available_beds, monthly_rent,
+            security_deposit, highlights, is_active, sort_order, updated_at
+     FROM room_listings
+     ORDER BY gender ASC, sort_order ASC, id ASC`,
   );
 
-  const settings = mapSettings(settingsRow);
-  const rooms = roomRows.map(mapRoom);
-  const activeRooms = rooms.filter((r) => r.isActive);
-
-  let boysAvailableBeds = 0;
-  let boysTotalBeds = 0;
-  let girlsAvailableBeds = 0;
-  let girlsTotalBeds = 0;
-  let startingRent: number | null = null;
-
-  for (const room of activeRooms) {
-    if (room.gender === "boys") {
-      boysAvailableBeds += room.availableBeds;
-      boysTotalBeds += room.totalBeds;
-    } else {
-      girlsAvailableBeds += room.availableBeds;
-      girlsTotalBeds += room.totalBeds;
-    }
-    if (startingRent === null || room.monthlyRent < startingRent) {
-      startingRent = room.monthlyRent;
-    }
-  }
-
-  return {
-    settings,
-    rooms,
-    summary: {
-      boysAvailableBeds,
-      boysTotalBeds,
-      girlsAvailableBeds,
-      girlsTotalBeds,
-      totalAvailableBeds: boysAvailableBeds + girlsAvailableBeds,
-      totalBeds: boysTotalBeds + girlsTotalBeds,
-      startingRent,
-    },
-  };
+  return buildPayload(mapSettings(settingsRow), roomRows.map(mapRoom), includeInactive);
 }
 
 export interface UpdateSettingsInput {
@@ -181,6 +352,28 @@ export interface UpdateSettingsInput {
 }
 
 export async function updateSettings(input: UpdateSettingsInput): Promise<PgSettings> {
+  if (shouldUseBlobBackend()) {
+    const state = await readBlobState();
+    const now = new Date().toISOString();
+    state.settings = {
+      ...state.settings,
+      headline: input.headline ?? state.settings.headline,
+      propertyName: input.propertyName ?? state.settings.propertyName,
+      subtitle: input.subtitle ?? state.settings.subtitle,
+      address: input.address ?? state.settings.address,
+      landmark: input.landmark ?? state.settings.landmark,
+      mapsUrl: input.mapsUrl ?? state.settings.mapsUrl,
+      phonePrimary: input.phonePrimary ?? state.settings.phonePrimary,
+      phoneSecondary: input.phoneSecondary ?? state.settings.phoneSecondary,
+      overallStatus: input.overallStatus ?? state.settings.overallStatus,
+      announcement: input.announcement ?? state.settings.announcement,
+      amenities: input.amenities ?? state.settings.amenities,
+      updatedAt: now,
+    };
+    await writeBlobState(state);
+    return state.settings;
+  }
+
   const current = (await getAvailability(true)).settings;
   const next: PgSettings = {
     ...current,
@@ -245,7 +438,36 @@ export interface CreateRoomInput {
 }
 
 export async function createRoom(input: CreateRoomInput): Promise<PgRoom> {
-  const countRows = await sql<{ count: string }>(`SELECT COUNT(*)::text AS count FROM room_listings`);
+  if (shouldUseBlobBackend()) {
+    const state = await readBlobState();
+    if (state.rooms.length >= 50) {
+      throw new Error("Maximum of 50 room listings reached.");
+    }
+    const now = new Date().toISOString();
+    const maxSort = state.rooms.reduce((acc, r) => Math.max(acc, r.sortOrder), 0);
+    const room: PgRoom = {
+      id: state.nextRoomId++,
+      title: input.title,
+      gender: input.gender,
+      acType: input.acType,
+      totalBeds: input.totalBeds,
+      availableBeds: Math.min(input.availableBeds, input.totalBeds),
+      monthlyRent: input.monthlyRent,
+      securityDeposit: input.securityDeposit,
+      highlights: input.highlights,
+      isActive: input.isActive,
+      sortOrder: maxSort + 1,
+      updatedAt: now,
+    };
+    state.rooms.push(room);
+    state.settings.updatedAt = now;
+    await writeBlobState(state);
+    return room;
+  }
+
+  const countRows = await sql<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM room_listings`,
+  );
   if (Number(countRows[0]?.count ?? 0) >= 50) {
     throw new Error("Maximum of 50 room listings reached.");
   }
@@ -287,6 +509,36 @@ export interface UpdateRoomInput {
 }
 
 export async function updateRoom(id: number, input: UpdateRoomInput): Promise<PgRoom | null> {
+  if (shouldUseBlobBackend()) {
+    const state = await readBlobState();
+    const index = state.rooms.findIndex((r) => r.id === id);
+    if (index === -1) return null;
+
+    const existing = state.rooms[index];
+    const nextTotal = input.totalBeds ?? existing.totalBeds;
+    const rawAvail = input.availableBeds ?? existing.availableBeds;
+    const nextAvail = Math.max(0, Math.min(rawAvail, nextTotal));
+    const now = new Date().toISOString();
+
+    const updated: PgRoom = {
+      ...existing,
+      title: input.title ?? existing.title,
+      gender: input.gender ?? existing.gender,
+      acType: input.acType ?? existing.acType,
+      totalBeds: nextTotal,
+      availableBeds: nextAvail,
+      monthlyRent: input.monthlyRent ?? existing.monthlyRent,
+      securityDeposit: input.securityDeposit ?? existing.securityDeposit,
+      highlights: input.highlights ?? existing.highlights,
+      isActive: input.isActive ?? existing.isActive,
+      updatedAt: now,
+    };
+    state.rooms[index] = updated;
+    state.settings.updatedAt = now;
+    await writeBlobState(state);
+    return updated;
+  }
+
   const existingRows = await sql<RoomRow>(
     `SELECT id, title, gender, ac_type, total_beds, available_beds, monthly_rent,
             security_deposit, highlights, is_active, sort_order, updated_at
@@ -334,6 +586,16 @@ export async function updateRoom(id: number, input: UpdateRoomInput): Promise<Pg
 }
 
 export async function deleteRoom(id: number): Promise<boolean> {
+  if (shouldUseBlobBackend()) {
+    const state = await readBlobState();
+    const before = state.rooms.length;
+    state.rooms = state.rooms.filter((r) => r.id !== id);
+    if (state.rooms.length === before) return false;
+    state.settings.updatedAt = new Date().toISOString();
+    await writeBlobState(state);
+    return true;
+  }
+
   const rows = await sql<{ id: number }>(
     `DELETE FROM room_listings WHERE id = $1 RETURNING id`,
     [id],

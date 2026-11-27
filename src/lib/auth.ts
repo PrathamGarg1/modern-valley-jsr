@@ -1,7 +1,6 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { sql } from "@/lib/db";
 
 const SESSION_COOKIE_NAME = "house78_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -18,26 +17,63 @@ function getRateMap(): Map<string, { count: number; resetAt: number }> {
   return globalForRateLimit.__house78LoginAttempts;
 }
 
+function getConfiguredPassword(): string {
+  return process.env.ADMIN_PASSWORD?.trim() ?? "";
+}
+
 export function isAdminPasswordConfigured(): boolean {
-  const configured = process.env.ADMIN_PASSWORD?.trim() ?? "";
-  return configured.length > 0;
+  return getConfiguredPassword().length > 0;
 }
 
 function sha256(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();
 }
 
-function hashToken(token: string): string {
-  return createHash("sha256").update(token, "utf8").digest("hex");
+function deriveSigningKey(secret: string): Buffer {
+  return createHmac("sha256", secret).update("house78-admin-session-v1").digest();
+}
+
+function signSessionToken(expUnixSec: number, secret: string): string {
+  const nonce = randomBytes(16).toString("base64url");
+  const payload = `${expUnixSec}.${nonce}`;
+  const sig = createHmac("sha256", deriveSigningKey(secret))
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token: string, secret: string): boolean {
+  if (!token || token.length > 180) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, providedSig] = parts;
+  if (!/^\d+$/.test(expStr) || !nonce || !providedSig) return false;
+
+  const exp = Number(expStr);
+  if (!Number.isSafeInteger(exp) || exp <= Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+
+  const expectedSig = createHmac("sha256", deriveSigningKey(secret))
+    .update(`${expStr}.${nonce}`)
+    .digest("base64url");
+
+  const a = Buffer.from(providedSig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 export function verifyAdminPassword(candidate: string): boolean {
-  const expected = process.env.ADMIN_PASSWORD?.trim() ?? "";
+  const expected = getConfiguredPassword();
   if (!expected || !candidate) return false;
   return timingSafeEqual(sha256(candidate), sha256(expected));
 }
 
-export function checkLoginRateLimit(request: NextRequest): { allowed: boolean; retryAfterSec: number } {
+export function checkLoginRateLimit(request: NextRequest): {
+  allowed: boolean;
+  retryAfterSec: number;
+} {
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip")?.trim() ||
@@ -103,23 +139,16 @@ export function assertSameOrigin(request: NextRequest): boolean {
     }
   }
 
-  // Allow non-browser same-host API clients only when explicitly signaling fetch
   return request.headers.get("x-requested-with") === "fetch";
 }
 
 export async function createAdminSession(): Promise<string> {
-  const rawToken = randomBytes(32).toString("base64url");
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
-
-  await sql(`DELETE FROM admin_sessions WHERE expires_at <= NOW()`);
-  await sql(
-    `INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1, $2)`,
-    [tokenHash, expiresAt.toISOString()],
-  );
+  const secret = getConfiguredPassword();
+  const expUnixSec = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const token = signSessionToken(expUnixSec, secret);
 
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
+  cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
@@ -127,15 +156,11 @@ export async function createAdminSession(): Promise<string> {
     maxAge: SESSION_TTL_SECONDS,
   });
 
-  return rawToken;
+  return token;
 }
 
 export async function destroyAdminSession(): Promise<void> {
   const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (rawToken) {
-    await sql(`DELETE FROM admin_sessions WHERE token_hash = $1`, [hashToken(rawToken)]);
-  }
   cookieStore.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "strict",
@@ -146,14 +171,10 @@ export async function destroyAdminSession(): Promise<void> {
 }
 
 export async function isAdminAuthenticated(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!rawToken || rawToken.length > 128) return false;
+  const secret = getConfiguredPassword();
+  if (!secret) return false;
 
-  const tokenHash = hashToken(rawToken);
-  const rows = await sql<{ token_hash: string }>(
-    `SELECT token_hash FROM admin_sessions WHERE token_hash = $1 AND expires_at > NOW()`,
-    [tokenHash],
-  );
-  return rows.length > 0;
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value ?? "";
+  return verifySessionToken(rawToken, secret);
 }

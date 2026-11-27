@@ -3,7 +3,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-function resolveDatabaseUrl(): string {
+export function resolveDatabaseUrl(): string {
   return (
     process.env.DATABASE_URL?.trim() ||
     process.env.POSTGRES_URL?.trim() ||
@@ -11,8 +11,15 @@ function resolveDatabaseUrl(): string {
   );
 }
 
+export function isBlobStorageConfigured(): boolean {
+  return Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN?.trim() ||
+      process.env.BLOB_STORE_ID?.trim(),
+  );
+}
+
 export function isPersistentDatabaseConfigured(): boolean {
-  return resolveDatabaseUrl() !== "";
+  return resolveDatabaseUrl() !== "" || isBlobStorageConfigured();
 }
 
 const globalForDb = globalThis as typeof globalThis & {
