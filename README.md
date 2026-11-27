@@ -16,6 +16,20 @@ A mobile-first live PG availability website, password-protected `/admin` dashboa
   - Protected by an owner password read from the `ADMIN_PASSWORD` environment variable (`HttpOnly`, `SameSite=Strict` session cookies backed by PostgreSQL).
   - One-tap bed count steppers (`-` / `+`), overall status switcher (`Available`, `Limited`, `Full`), announcement banner, room CRUD, and property/sign-board detail editor.
 
+## Deploy Free Forever on GitHub + Vercel + Neon Postgres
+
+1. **Push this project to your GitHub account** (e.g. `modern-valley-pg`).
+2. **Import on [Vercel](https://vercel.com/new)** (Hobby Free tier):
+   - Pick a clean, permanent project name (for example `house78-pg` → gives you `https://house78-pg.vercel.app` free forever).
+3. **Add a Free Postgres Database** (so `/admin` updates persist permanently):
+   - Inside your Vercel project → **Storage** → **Create Database** → choose **Neon Postgres** (Free tier).
+   - Vercel automatically injects `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+4. **Set your Admin Password**:
+   - Inside your Vercel project → **Settings → Environment Variables** → add `ADMIN_PASSWORD` with your chosen strong password.
+5. **Redeploy once** (the build automatically runs `migrations/001_init.sql` to create tables and seed rooms).
+6. **Download your final Flex Print PDF**:
+   - Open `https://<your-project>.vercel.app/board` — the QR code will already point to your permanent Vercel URL! Click **Download Print-Ready PDF** and send it to your flex printer.
+
 ## Local Development
 
 ```bash
@@ -23,5 +37,4 @@ npm install
 ADMIN_PASSWORD="your-strong-password" npm run dev
 ```
 
-- When `DATABASE_URL` is not set, the app automatically runs an in-memory PostgreSQL instance via `@electric-sql/pglite` seeded from `migrations/001_init.sql`.
-- When `DATABASE_URL` is provided in production, `npm run build` applies `migrations/*.sql` automatically via `scripts/migrate.mjs`.
+When `DATABASE_URL` / `POSTGRES_URL` is not set locally, the app automatically runs an in-memory PostgreSQL instance via `@electric-sql/pglite` seeded from `migrations/001_init.sql`.

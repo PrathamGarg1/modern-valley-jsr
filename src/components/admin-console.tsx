@@ -53,6 +53,8 @@ import {
 interface SessionResponse {
   authenticated: boolean;
   passwordConfigured: boolean;
+  databasePersistent?: boolean;
+  isProductionServerless?: boolean;
   data?: AvailabilityPayload;
 }
 
@@ -84,6 +86,8 @@ export function AdminConsole() {
   const [loadingSession, setLoadingSession] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [passwordConfigured, setPasswordConfigured] = useState(true);
+  const [databasePersistent, setDatabasePersistent] = useState(true);
+  const [isProductionServerless, setIsProductionServerless] = useState(false);
   const [data, setData] = useState<AvailabilityPayload | null>(null);
 
   // Login form state
@@ -142,6 +146,8 @@ export function AdminConsole() {
       .then((res) => res.json() as Promise<SessionResponse>)
       .then((session) => {
         setPasswordConfigured(Boolean(session.passwordConfigured));
+        setDatabasePersistent(session.databasePersistent ?? true);
+        setIsProductionServerless(Boolean(session.isProductionServerless));
         setAuthenticated(Boolean(session.authenticated));
         if (session.authenticated && session.data) {
           hydrateSettings(session.data);
@@ -391,9 +397,10 @@ export function AdminConsole() {
                   <span>Set ADMIN_PASSWORD Secret to Activate Login</span>
                 </p>
                 <p className="mt-1 leading-relaxed">
-                  For security, the admin password is stored in Cursor App Secrets rather than in
-                  source code. Add your chosen password under <strong>ADMIN_PASSWORD</strong> in
-                  Cursor Secrets and republish to unlock this panel.
+                  For security, the admin password is read from the{" "}
+                  <strong>ADMIN_PASSWORD</strong> environment variable rather than hardcoded in
+                  source code. Set <strong>ADMIN_PASSWORD</strong> in your hosting environment
+                  settings (e.g. Vercel → Settings → Environment Variables) and redeploy.
                 </p>
               </div>
             )}
@@ -483,6 +490,20 @@ export function AdminConsole() {
           </Button>
         </div>
       </div>
+
+      {isProductionServerless && !databasePersistent && (
+        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <p className="font-extrabold flex items-center gap-1.5">
+            <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>Temporary In-Memory Storage Active</span>
+          </p>
+          <p className="mt-1 leading-relaxed">
+            Connect a free <strong>Neon Postgres</strong> database under{" "}
+            <strong>Vercel → Storage → Create Database</strong> and redeploy so your bed
+            availability updates persist permanently across restarts.
+          </p>
+        </div>
+      )}
 
       {feedback && (
         <div

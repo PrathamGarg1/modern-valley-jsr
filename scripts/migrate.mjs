@@ -1,19 +1,23 @@
 import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
 
-const url = process.env.DATABASE_URL?.trim() ?? "";
+const url =
+  process.env.DATABASE_URL_UNPOOLED?.trim() ||
+  process.env.POSTGRES_URL_NON_POOLING?.trim() ||
+  process.env.DATABASE_URL?.trim() ||
+  process.env.POSTGRES_URL?.trim() ||
+  "";
+
 const files = (await readdir("migrations").catch(() => []))
   .filter((f) => f.endsWith(".sql"))
   .sort();
 
 if (url === "" || files.length === 0) {
-  console.log("migrate: nothing to do");
+  console.log("migrate: nothing to do (no DATABASE_URL / POSTGRES_URL set)");
   process.exit(0);
 }
 
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url,
-});
+const client = new pg.Client({ connectionString: url });
 await client.connect();
 
 try {

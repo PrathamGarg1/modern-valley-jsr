@@ -3,7 +3,17 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+function resolveDatabaseUrl(): string {
+  return (
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    ""
+  );
+}
+
+export function isPersistentDatabaseConfigured(): boolean {
+  return resolveDatabaseUrl() !== "";
+}
 
 const globalForDb = globalThis as typeof globalThis & {
   __house78PgPool?: pg.Pool;
@@ -14,6 +24,7 @@ export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  const databaseUrl = resolveDatabaseUrl();
   if (databaseUrl !== "") {
     globalForDb.__house78PgPool ??= new pg.Pool({
       connectionString: databaseUrl,

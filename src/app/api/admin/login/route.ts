@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Admin password is not configured yet. Add the ADMIN_PASSWORD secret in Cursor and republish to unlock /admin.",
+          "Admin password is not configured yet. Set the ADMIN_PASSWORD environment variable in your hosting settings (e.g. Vercel Environment Variables) and redeploy.",
       },
       { status: 503 },
     );
