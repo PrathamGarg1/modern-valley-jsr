@@ -65,8 +65,8 @@ export function BoardStudio({ settings, defaultOrigin }: BoardStudioProps) {
     if (qrValidationError) return;
     let cancelled = false;
     QRCode.toDataURL(trimmedQrUrl, {
-      errorCorrectionLevel: "H",
-      margin: 1,
+      errorCorrectionLevel: "M",
+      margin: 4,
       width: 480,
       color: {
         dark: "#000000",

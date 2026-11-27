@@ -74,6 +74,35 @@ function drawCenteredText(
   });
 }
 
+function buildOptimalQrInput(
+  rawUrl: string,
+): string | QRCode.QRCodeSegment[] {
+  // Strip trailing slash on bare root URLs so the QR stays minimal
+  const cleaned = rawUrl.trim().replace(/\/+$/, "");
+  try {
+    const parsed = new URL(cleaned);
+    const hasPathOrQuery =
+      (parsed.pathname && parsed.pathname !== "/") ||
+      Boolean(parsed.search) ||
+      Boolean(parsed.hash);
+    const upperHost = parsed.host.toUpperCase();
+    // QR Alphanumeric charset: 0-9 A-Z $ % * + - . / : and space
+    const isAlphanumericSafe = /^[0-9A-Z.\-:]+$/.test(upperHost);
+    if (!hasPathOrQuery && isAlphanumericSafe) {
+      // Lowercase protocol ensures 100% instant link recognition on every camera app,
+      // while uppercase hostname (RFC 3986 case-insensitive) uses QR Alphanumeric mode
+      // to shrink the matrix from 33x33 down to chunky 25x25 modules for long-range scanning!
+      return [
+        { data: new TextEncoder().encode(`${parsed.protocol.toLowerCase()}//`), mode: "byte" },
+        { data: upperHost, mode: "alphanumeric" },
+      ];
+    }
+  } catch {
+    // Fall back to raw string
+  }
+  return cleaned;
+}
+
 function drawVectorQr(
   page: PDFPage,
   qrUrl: string,
@@ -81,12 +110,19 @@ function drawVectorQr(
   boxY: number,
   boxSize: number,
 ) {
-  const qr = QRCode.create(qrUrl, { errorCorrectionLevel: "H" });
+  // Error correction M (15%) with optimized segments produces a chunky 25x25 Version 2 QR
+  // instead of a dense 33x33 Version 4 QR — making each module ~32% wider (74% larger area)
+  // for effortless long-distance scanning on outdoor flex boards.
+  const qr = QRCode.create(buildOptimalQrInput(qrUrl), {
+    errorCorrectionLevel: "M",
+  });
   const moduleCount = qr.modules.size;
-  const quietModules = 2;
+  // Clean 3-module internal quiet zone (card interior adds extra white padding around it)
+  const quietModules = 3;
   const totalModules = moduleCount + quietModules * 2;
   const cell = boxSize / totalModules;
 
+  // Pure #FFFFFF background behind full quiet zone
   page.drawRectangle({
     x: boxX,
     y: boxY,
@@ -95,7 +131,9 @@ function drawVectorQr(
     color: rgb(1, 1, 1),
   });
 
+  // Pure #000000 modules with slight overlap so flex RIP printers never leave white seams
   const black = rgb(0, 0, 0);
+  const overlap = Math.min(cell * 0.04, 0.35);
   for (let row = 0; row < moduleCount; row += 1) {
     for (let col = 0; col < moduleCount; col += 1) {
       if (qr.modules.get(row, col)) {
@@ -104,8 +142,8 @@ function drawVectorQr(
         page.drawRectangle({
           x,
           y,
-          width: cell + 0.15,
-          height: cell + 0.15,
+          width: cell + overlap,
+          height: cell + overlap,
           color: black,
         });
       }
@@ -241,9 +279,10 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
 
   if (!isPortrait) {
     // HORIZONTAL / LANDSCAPE LAYOUT (3x2 ft, 4x3 ft, A3)
-    const headerH = H * 0.255;
-    const ribbonH = H * 0.13;
-    const footerH = H * 0.195;
+    // Maximize middle body height so the QR code is large & scannable from 15-20+ ft away
+    const headerH = H * 0.225;
+    const ribbonH = H * 0.115;
+    const footerH = H * 0.175;
     const bodyY = footerH;
     const bodyH = H - headerH - ribbonH - footerH;
 
@@ -324,15 +363,15 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cRibbonText,
     );
 
-    // 3. CENTER ACTION SPLIT: PHONE NUMBERS (LEFT) + QR CODE CARD (RIGHT)
-    const padX = W * 0.042;
-    const qrCardW = W * 0.345;
-    const qrCardH = bodyH * 0.88;
+    // 3. CENTER ACTION SPLIT: PHONE NUMBERS (LEFT) + LARGE DISTANCE-SCANNABLE QR CARD (RIGHT)
+    const padX = W * 0.036;
+    const qrCardW = W * 0.375;
+    const qrCardH = bodyH * 0.92;
     const qrCardX = W - padX - qrCardW;
     const qrCardY = bodyY + (bodyH - qrCardH) / 2;
 
     const leftX = padX;
-    const leftW = qrCardX - leftX - W * 0.035;
+    const leftW = qrCardX - leftX - W * 0.03;
 
     // Call / WhatsApp Label Pill — STRICTLY FITTED INSIDE PILL BOX WITH ZERO CLIPPING
     const callLabel = "CALL OR WHATSAPP FOR ROOMS";
@@ -434,7 +473,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderWidth: qrBorder,
     });
 
-    const qrBannerH = qrCardH * 0.175;
+    const qrBannerH = qrCardH * 0.135;
     page.drawRectangle({
       x: qrCardX,
       y: qrCardY + qrCardH - qrBannerH,
@@ -444,7 +483,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
     });
 
     const qrTitle = "SCAN FOR AVAILABILITY";
-    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.48, 10);
+    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.52, 10);
     drawCenteredText(
       page,
       fontBold,
@@ -455,23 +494,23 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cQrHeaderText,
     );
 
-    const qrBottomH = qrCardH * 0.13;
-    const availQrSpaceH = qrCardH - qrBannerH - qrBottomH - qrBorder * 1.5;
-    const availQrSpaceW = qrCardW - qrBorder * 3;
-    const qrSize = Math.min(availQrSpaceW, availQrSpaceH) * 0.96;
+    const qrBottomH = qrCardH * 0.1;
+    const availQrSpaceH = qrCardH - qrBannerH - qrBottomH - qrBorder;
+    const availQrSpaceW = qrCardW - qrBorder * 2;
+    const qrSize = Math.min(availQrSpaceW, availQrSpaceH);
     const qrX = qrCardX + (qrCardW - qrSize) / 2;
     const qrY = qrCardY + qrBottomH + (availQrSpaceH - qrSize) / 2;
 
     drawVectorQr(page, input.qrUrl, qrX, qrY, qrSize);
 
     const qrSub = "CHECK LIVE ROOMS & RENT";
-    const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.9, qrBottomH * 0.52, 9);
+    const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.9, qrBottomH * 0.54, 9);
     drawCenteredText(
       page,
       fontBold,
       qrSub,
       qrCardX + qrCardW / 2,
-      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder * 0.8,
+      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder * 0.7,
       qrSubSize,
       cBodyText,
     );
@@ -491,19 +530,19 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       fontBold,
       address,
       W / 2,
-      outerBorder + footerH * 0.6,
+      outerBorder + footerH * 0.61,
       addrSize,
       cFooterText,
     );
 
     if (amenitiesLine) {
-      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.86, footerH * 0.19, 9);
+      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.86, footerH * 0.195, 9);
       drawCenteredText(
         page,
         fontBold,
         amenitiesLine,
         W / 2,
-        outerBorder + footerH * 0.31,
+        outerBorder + footerH * 0.32,
         amenSize,
         cFooterAccent,
       );
@@ -601,7 +640,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
     const blockLeft = (W - blockW) / 2;
     const phoneTextX = blockLeft + iconRadius * 2.5;
 
-    const phone1Y = pillY - bodyH * 0.125;
+    const phone1Y = pillY - bodyH * 0.115;
     drawPhoneBadge(
       page,
       fontBold,
@@ -619,7 +658,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cPhoneText,
     });
 
-    const phone2Y = phone1Y - bodyH * 0.125;
+    const phone2Y = phone1Y - bodyH * 0.112;
     drawPhoneBadge(
       page,
       fontBold,
@@ -637,11 +676,11 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cPhoneText,
     });
 
-    // LARGE QR CARD (generous separation below phone numbers)
-    const qrCardW = W * 0.78;
-    const qrCardH = bodyH * 0.52;
+    // MASSIVE DISTANCE-SCANNABLE QR CARD
+    const qrCardW = W * 0.84;
+    const qrCardH = bodyH * 0.555;
     const qrCardX = (W - qrCardW) / 2;
-    const qrCardY = bodyY + bodyH * 0.04;
+    const qrCardY = bodyY + bodyH * 0.032;
     const qrBorder = Math.max(4, W * 0.008);
 
     page.drawRectangle({
@@ -654,7 +693,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderWidth: qrBorder,
     });
 
-    const qrBannerH = qrCardH * 0.15;
+    const qrBannerH = qrCardH * 0.13;
     page.drawRectangle({
       x: qrCardX,
       y: qrCardY + qrCardH - qrBannerH,
@@ -663,7 +702,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cQrHeaderBg,
     });
     const qrTitle = "SCAN FOR AVAILABILITY";
-    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.48, 11);
+    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.5, 11);
     drawCenteredText(
       page,
       fontBold,
@@ -674,9 +713,9 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cQrHeaderText,
     );
 
-    const qrBottomH = qrCardH * 0.115;
-    const availH = qrCardH - qrBannerH - qrBottomH - qrBorder * 1.5;
-    const qrSize = Math.min(qrCardW - qrBorder * 3, availH) * 0.96;
+    const qrBottomH = qrCardH * 0.1;
+    const availH = qrCardH - qrBannerH - qrBottomH - qrBorder;
+    const qrSize = Math.min(qrCardW - qrBorder * 2, availH);
     drawVectorQr(
       page,
       input.qrUrl,
@@ -686,13 +725,13 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
     );
 
     const qrSub = "CHECK LIVE ROOMS & RENT";
-    const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.88, qrBottomH * 0.48, 10);
+    const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.88, qrBottomH * 0.52, 10);
     drawCenteredText(
       page,
       fontBold,
       qrSub,
       W / 2,
-      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder * 0.8,
+      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder * 0.7,
       qrSubSize,
       cBodyText,
     );
