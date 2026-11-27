@@ -5,7 +5,7 @@ import { getAvailability } from "@/lib/pg-data";
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  const { settings } = await getAvailability(false);
+  const { settings } = await getAvailability();
 
   return (
     <div className="flex min-h-screen flex-col">

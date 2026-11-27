@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { assertSameOrigin, isAdminAuthenticated } from "@/lib/auth";
-import { getAvailability, updateSettings, type UpdateSettingsInput } from "@/lib/pg-data";
+import { updateSettings, type UpdateSettingsInput } from "@/lib/pg-data";
 import { sanitizeHttpUrl, type OverallStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +41,10 @@ export async function PATCH(request: NextRequest) {
 
   const subtitle = boundedText(raw.subtitle, 80);
   if (subtitle !== undefined && subtitle.length > 0) patch.subtitle = subtitle;
+
+  if (typeof raw.isNewlyBuilt === "boolean") {
+    patch.isNewlyBuilt = raw.isNewlyBuilt;
+  }
 
   const address = boundedText(raw.address, 200);
   if (address !== undefined && address.length > 0) patch.address = address;
@@ -86,6 +90,28 @@ export async function PATCH(request: NextRequest) {
     patch.phoneSecondary = digits;
   }
 
+  if (raw.rentMin !== undefined) {
+    const rentMin = Number(raw.rentMin);
+    if (!Number.isInteger(rentMin) || rentMin < 500 || rentMin > 100000) {
+      return NextResponse.json(
+        { error: "Minimum rent must be between ₹500 and ₹1,00,000." },
+        { status: 400 },
+      );
+    }
+    patch.rentMin = rentMin;
+  }
+
+  if (raw.rentMax !== undefined) {
+    const rentMax = Number(raw.rentMax);
+    if (!Number.isInteger(rentMax) || rentMax < 500 || rentMax > 100000) {
+      return NextResponse.json(
+        { error: "Maximum rent must be between ₹500 and ₹1,00,000." },
+        { status: 400 },
+      );
+    }
+    patch.rentMax = rentMax;
+  }
+
   if (typeof raw.overallStatus === "string") {
     if (!ALLOWED_STATUSES.includes(raw.overallStatus as OverallStatus)) {
       return NextResponse.json({ error: "Invalid overall status value." }, { status: 400 });
@@ -98,13 +124,12 @@ export async function PATCH(request: NextRequest) {
       .filter((item): item is string => typeof item === "string")
       .map((item) => item.trim().slice(0, 50))
       .filter(Boolean)
-      .slice(0, 16);
+      .slice(0, 12);
     patch.amenities = cleaned;
   }
 
   try {
-    await updateSettings(patch);
-    const data = await getAvailability(true);
+    const data = await updateSettings(patch);
     return NextResponse.json(data);
   } catch {
     return NextResponse.json({ error: "Failed to save settings." }, { status: 500 });

@@ -11,6 +11,7 @@ import {
 export interface BoardPdfInput {
   headline: string;
   subtitle: string;
+  isNewlyBuilt: boolean;
   phonePrimary: string;
   phoneSecondary: string;
   address: string;
@@ -49,7 +50,7 @@ function fitFontSize(
 ): number {
   let size = maxFontSize;
   while (size > minFontSize && font.widthOfTextAtSize(text, size) > maxWidth) {
-    size -= 1;
+    size -= 0.5;
   }
   return size;
 }
@@ -82,11 +83,10 @@ function drawVectorQr(
 ) {
   const qr = QRCode.create(qrUrl, { errorCorrectionLevel: "H" });
   const moduleCount = qr.modules.size;
-  const quietModules = 3;
+  const quietModules = 2;
   const totalModules = moduleCount + quietModules * 2;
   const cell = boxSize / totalModules;
 
-  // Crisp pure white background for maximum camera scan speed outdoors
   page.drawRectangle({
     x: boxX,
     y: boxY,
@@ -113,30 +113,43 @@ function drawVectorQr(
   }
 }
 
-function drawPhoneIcon(page: PDFPage, cx: number, cy: number, radius: number, bg: RGB, fg: RGB) {
+function drawPhoneBadge(
+  page: PDFPage,
+  fontBold: PDFFont,
+  cx: number,
+  cy: number,
+  radius: number,
+  bg: RGB,
+  fg: RGB,
+) {
   page.drawCircle({
     x: cx,
     y: cy,
     size: radius,
     color: bg,
   });
-  // Clean geometric handset symbol inside the badge
-  const w = radius * 0.95;
-  const h = radius * 0.34;
-  page.drawRectangle({
-    x: cx - w * 0.45,
-    y: cy - h * 0.5,
-    width: w * 0.9,
-    height: h,
-    color: fg,
-  });
-  page.drawCircle({ x: cx - w * 0.38, y: cy, size: h * 0.65, color: fg });
-  page.drawCircle({ x: cx + w * 0.38, y: cy, size: h * 0.65, color: fg });
+  // Crisp clean telephone handset SVG path centered in the circle
+  // Standard Lucide phone path in 24x24 viewBox, scaled to circle
+  const scale = (radius * 1.1) / 24;
+  const svgPath =
+    "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z";
+  try {
+    page.drawSvgPath(svgPath, {
+      x: cx - 12 * scale,
+      y: cy + 12 * scale,
+      scale,
+      color: fg,
+    });
+  } catch {
+    const label = "C";
+    const s = radius * 1.05;
+    drawCenteredText(page, fontBold, label, cx, cy - s * 0.35, s, fg);
+  }
 }
 
 function drawEyelets(page: PDFPage, width: number, height: number) {
-  const inset = Math.min(width, height) * 0.038;
-  const rOuter = Math.min(width, height) * 0.014;
+  const inset = Math.min(width, height) * 0.036;
+  const rOuter = Math.min(width, height) * 0.013;
   const rInner = rOuter * 0.55;
   const points: [number, number][] = [
     [inset, inset],
@@ -178,21 +191,21 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
 
   const page = pdfDoc.addPage([spec.widthPt, spec.heightPt]);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
   const W = spec.widthPt;
   const H = spec.heightPt;
   const isPortrait = spec.orientation === "portrait";
 
   const headline = toWinAnsiSafe(input.headline || "TO-LET").toUpperCase();
-  const subtitle = toWinAnsiSafe(input.subtitle || "PG FOR BOYS / GIRLS").toUpperCase();
+  const baseSubtitle = toWinAnsiSafe(input.subtitle || "PG FOR BOYS / GIRLS").toUpperCase();
+  const subtitle = input.isNewlyBuilt ? `NEWLY BUILT  |  ${baseSubtitle}` : baseSubtitle;
   const phone1 = toWinAnsiSafe(formatIndianPhone(input.phonePrimary || "7986988970"));
   const phone2 = toWinAnsiSafe(formatIndianPhone(input.phoneSecondary || "9646103945"));
   const address = toWinAnsiSafe(
     input.address || "House No. 78, Modern Valley, Khanpur, Near CU",
   ).toUpperCase();
-  const shortAmenities = input.amenities
-    .slice(0, 5)
+  const amenitiesLine = input.amenities
+    .slice(0, 6)
     .map((a) => toWinAnsiSafe(a))
     .filter(Boolean)
     .join("   |   ");
@@ -227,10 +240,10 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
   });
 
   if (!isPortrait) {
-    // LANDSCAPE LAYOUT (3x2 ft, 4x3 ft, A3)
-    const headerH = H * 0.27;
-    const ribbonH = H * 0.135;
-    const footerH = H * 0.175;
+    // HORIZONTAL / LANDSCAPE LAYOUT (3x2 ft, 4x3 ft, A3)
+    const headerH = H * 0.255;
+    const ribbonH = H * 0.13;
+    const footerH = H * 0.195;
     const bodyY = footerH;
     const bodyH = H - headerH - ribbonH - footerH;
 
@@ -252,7 +265,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderWidth: Math.max(3, H * 0.004),
     });
 
-    const headlineSize = fitFontSize(fontBold, headline, W * 0.82, headerH * 0.72, 24);
+    const headlineSize = fitFontSize(fontBold, headline, W * 0.62, headerH * 0.72, 24);
     drawCenteredText(
       page,
       fontBold,
@@ -263,7 +276,35 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cHeaderText,
     );
 
-    // 2. PG FOR BOYS / GIRLS RIBBON
+    // Crisp "NEW" stamp pill inside top-right of header when newly built
+    if (input.isNewlyBuilt) {
+      const badgeText = "BRAND NEW";
+      const badgeW = W * 0.155;
+      const badgeH = headerH * 0.32;
+      const badgeX = W - outerBorder - innerPad * 2.2 - badgeW;
+      const badgeY = H - headerH + (headerH - badgeH) / 2;
+      page.drawRectangle({
+        x: badgeX,
+        y: badgeY,
+        width: badgeW,
+        height: badgeH,
+        color: cRibbonBg,
+        borderColor: cHeaderBorder,
+        borderWidth: Math.max(2, H * 0.003),
+      });
+      const badgeFontSize = fitFontSize(fontBold, badgeText, badgeW * 0.84, badgeH * 0.52, 10);
+      drawCenteredText(
+        page,
+        fontBold,
+        badgeText,
+        badgeX + badgeW / 2,
+        badgeY + (badgeH - badgeFontSize * 0.72) / 2,
+        badgeFontSize,
+        cRibbonText,
+      );
+    }
+
+    // 2. NEWLY BUILT | PG FOR BOYS / GIRLS RIBBON
     const ribbonY = H - headerH - ribbonH;
     page.drawRectangle({
       x: outerBorder,
@@ -272,7 +313,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: ribbonH,
       color: cRibbonBg,
     });
-    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.88, ribbonH * 0.58, 18);
+    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.9, ribbonH * 0.56, 16);
     drawCenteredText(
       page,
       fontBold,
@@ -283,50 +324,64 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cRibbonText,
     );
 
-    // 3. CENTER ACTION SPLIT: PHONE NUMBERS (LEFT 58%) + QR CODE CARD (RIGHT 42%)
-    const padX = W * 0.045;
-    const qrCardW = W * 0.34;
-    const qrCardH = bodyH * 0.86;
+    // 3. CENTER ACTION SPLIT: PHONE NUMBERS (LEFT) + QR CODE CARD (RIGHT)
+    const padX = W * 0.042;
+    const qrCardW = W * 0.345;
+    const qrCardH = bodyH * 0.88;
     const qrCardX = W - padX - qrCardW;
     const qrCardY = bodyY + (bodyH - qrCardH) / 2;
 
     const leftX = padX;
-    const leftW = qrCardX - leftX - W * 0.03;
+    const leftW = qrCardX - leftX - W * 0.035;
 
-    // Call / WhatsApp Label Pill
+    // Call / WhatsApp Label Pill — STRICTLY FITTED INSIDE PILL BOX WITH ZERO CLIPPING
     const callLabel = "CALL OR WHATSAPP FOR ROOMS";
-    const callLabelSize = fitFontSize(fontBold, callLabel, leftW * 0.92, bodyH * 0.095, 12);
+    const pillW = leftW * 0.96;
+    const pillPadX = pillW * 0.05;
+    const callLabelSize = fitFontSize(
+      fontBold,
+      callLabel,
+      pillW - pillPadX * 2,
+      bodyH * 0.095,
+      12,
+    );
     const pillH = callLabelSize * 1.95;
-    const pillY = bodyY + bodyH * 0.77;
+    const pillY = bodyY + bodyH * 0.76;
+
     page.drawRectangle({
       x: leftX,
       y: pillY,
-      width: Math.min(leftW * 0.86, fontBold.widthOfTextAtSize(callLabel, callLabelSize) + padX * 1.1),
+      width: pillW,
       height: pillH,
       color: cPhoneAccent,
     });
-    page.drawText(callLabel, {
-      x: leftX + padX * 0.45,
-      y: pillY + (pillH - callLabelSize * 0.72) / 2,
-      size: callLabelSize,
-      font: fontBold,
-      color: rgb(1, 1, 1),
-    });
+    drawCenteredText(
+      page,
+      fontBold,
+      callLabel,
+      leftX + pillW / 2,
+      pillY + (pillH - callLabelSize * 0.72) / 2,
+      callLabelSize,
+      rgb(1, 1, 1),
+    );
 
     // Huge Primary & Secondary Phone Numbers
-    const phoneMaxSize = bodyH * 0.23;
+    const phoneMaxSize = bodyH * 0.235;
+    const iconRadiusEst = phoneMaxSize * 0.36;
+    const availPhoneTextW = leftW - iconRadiusEst * 2.7;
     const phoneSize = Math.min(
-      fitFontSize(fontBold, phone1, leftW * 0.82, phoneMaxSize, 20),
-      fitFontSize(fontBold, phone2, leftW * 0.82, phoneMaxSize, 20),
+      fitFontSize(fontBold, phone1, availPhoneTextW, phoneMaxSize, 20),
+      fitFontSize(fontBold, phone2, availPhoneTextW, phoneMaxSize, 20),
     );
-    const iconRadius = phoneSize * 0.38;
+    const iconRadius = phoneSize * 0.36;
     const phoneTextX = leftX + iconRadius * 2.55;
 
-    const phone1Y = bodyY + bodyH * 0.45;
-    drawPhoneIcon(
+    const phone1Y = bodyY + bodyH * 0.44;
+    drawPhoneBadge(
       page,
+      fontBold,
       leftX + iconRadius,
-      phone1Y + phoneSize * 0.35,
+      phone1Y + phoneSize * 0.36,
       iconRadius,
       cPhoneAccent,
       rgb(1, 1, 1),
@@ -339,11 +394,12 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cPhoneText,
     });
 
-    const phone2Y = bodyY + bodyH * 0.16;
-    drawPhoneIcon(
+    const phone2Y = bodyY + bodyH * 0.14;
+    drawPhoneBadge(
       page,
+      fontBold,
       leftX + iconRadius,
-      phone2Y + phoneSize * 0.35,
+      phone2Y + phoneSize * 0.36,
       iconRadius,
       cQrHeaderBg,
       rgb(1, 1, 1),
@@ -359,14 +415,14 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
     // Subtle divider line between phones
     page.drawRectangle({
       x: leftX,
-      y: bodyY + bodyH * 0.39,
-      width: leftW * 0.92,
+      y: bodyY + bodyH * 0.375,
+      width: pillW,
       height: Math.max(1.5, H * 0.002),
       color: cFooterBg,
       opacity: 0.16,
     });
 
-    // QR CARD ON RIGHT
+    // QR CARD ON RIGHT (Larger, razor-sharp QR!)
     const qrBorder = Math.max(4, Math.min(W, H) * 0.006);
     page.drawRectangle({
       x: qrCardX,
@@ -378,7 +434,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderWidth: qrBorder,
     });
 
-    const qrBannerH = qrCardH * 0.19;
+    const qrBannerH = qrCardH * 0.175;
     page.drawRectangle({
       x: qrCardX,
       y: qrCardY + qrCardH - qrBannerH,
@@ -388,7 +444,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
     });
 
     const qrTitle = "SCAN FOR AVAILABILITY";
-    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.88, qrBannerH * 0.48, 10);
+    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.48, 10);
     drawCenteredText(
       page,
       fontBold,
@@ -399,28 +455,28 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cQrHeaderText,
     );
 
-    const qrBottomH = qrCardH * 0.14;
-    const availQrSpaceH = qrCardH - qrBannerH - qrBottomH - qrBorder * 2;
-    const availQrSpaceW = qrCardW - qrBorder * 4;
-    const qrSize = Math.min(availQrSpaceW, availQrSpaceH) * 0.95;
+    const qrBottomH = qrCardH * 0.13;
+    const availQrSpaceH = qrCardH - qrBannerH - qrBottomH - qrBorder * 1.5;
+    const availQrSpaceW = qrCardW - qrBorder * 3;
+    const qrSize = Math.min(availQrSpaceW, availQrSpaceH) * 0.96;
     const qrX = qrCardX + (qrCardW - qrSize) / 2;
     const qrY = qrCardY + qrBottomH + (availQrSpaceH - qrSize) / 2;
 
     drawVectorQr(page, input.qrUrl, qrX, qrY, qrSize);
 
     const qrSub = "CHECK LIVE ROOMS & RENT";
-    const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.9, qrBottomH * 0.5, 9);
+    const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.9, qrBottomH * 0.52, 9);
     drawCenteredText(
       page,
       fontBold,
       qrSub,
       qrCardX + qrCardW / 2,
-      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder,
+      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder * 0.8,
       qrSubSize,
       cBodyText,
     );
 
-    // 4. BOTTOM ADDRESS & TRUST FOOTER
+    // 4. BOTTOM ADDRESS & FACILITIES FOOTER (safe above bottom eyelets)
     page.drawRectangle({
       x: outerBorder,
       y: outerBorder,
@@ -429,34 +485,34 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cFooterBg,
     });
 
-    const addrSize = fitFontSize(fontBold, address, W * 0.9, footerH * 0.34, 12);
+    const addrSize = fitFontSize(fontBold, address, W * 0.88, footerH * 0.31, 12);
     drawCenteredText(
       page,
       fontBold,
       address,
       W / 2,
-      outerBorder + footerH * 0.48,
+      outerBorder + footerH * 0.6,
       addrSize,
       cFooterText,
     );
 
-    if (shortAmenities) {
-      const amenSize = fitFontSize(fontRegular, shortAmenities, W * 0.9, footerH * 0.2, 9);
+    if (amenitiesLine) {
+      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.86, footerH * 0.19, 9);
       drawCenteredText(
         page,
         fontBold,
-        shortAmenities,
+        amenitiesLine,
         W / 2,
-        outerBorder + footerH * 0.17,
+        outerBorder + footerH * 0.31,
         amenSize,
         cFooterAccent,
       );
     }
   } else {
-    // PORTRAIT LAYOUT (2x3 ft Standee / Pillar)
-    const headerH = H * 0.17;
-    const ribbonH = H * 0.085;
-    const footerH = H * 0.135;
+    // VERTICAL / PORTRAIT LAYOUT (2x3 ft Standee / Pillar)
+    const headerH = H * 0.16;
+    const ribbonH = H * 0.082;
+    const footerH = H * 0.165;
     const bodyY = footerH;
     const bodyH = H - headerH - ribbonH - footerH;
 
@@ -477,7 +533,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderColor: cHeaderBorder,
       borderWidth: Math.max(3, W * 0.005),
     });
-    const headlineSize = fitFontSize(fontBold, headline, W * 0.84, headerH * 0.66, 24);
+    const headlineSize = fitFontSize(fontBold, headline, W * 0.82, headerH * 0.66, 24);
     drawCenteredText(
       page,
       fontBold,
@@ -488,7 +544,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cHeaderText,
     );
 
-    // 2. RIBBON
+    // 2. RIBBON (NEWLY BUILT | PG FOR BOYS / GIRLS)
     const ribbonY = H - headerH - ribbonH;
     page.drawRectangle({
       x: outerBorder,
@@ -497,7 +553,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: ribbonH,
       color: cRibbonBg,
     });
-    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.88, ribbonH * 0.52, 16);
+    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.9, ribbonH * 0.48, 14);
     drawCenteredText(
       page,
       fontBold,
@@ -508,48 +564,84 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cRibbonText,
     );
 
-    // 3. STACKED BODY: PHONES ON TOP, LARGE QR CARD BELOW
+    // 3. STACKED BODY: CALL PILL + HUGE PHONES ON TOP, LARGE QR CARD BELOW
     const phoneSectionTop = bodyY + bodyH;
-    const callLabel = "CALL / WHATSAPP";
-    const callLabelSize = fitFontSize(fontBold, callLabel, W * 0.7, bodyH * 0.048, 12);
+    const callLabel = "CALL OR WHATSAPP FOR ROOMS";
+    const pillW = W * 0.84;
+    const pillX = (W - pillW) / 2;
+    const callLabelSize = fitFontSize(fontBold, callLabel, pillW * 0.9, bodyH * 0.044, 12);
+    const pillH = callLabelSize * 1.95;
+    const pillY = phoneSectionTop - bodyH * 0.04 - pillH;
+
+    page.drawRectangle({
+      x: pillX,
+      y: pillY,
+      width: pillW,
+      height: pillH,
+      color: cPhoneAccent,
+    });
     drawCenteredText(
       page,
       fontBold,
       callLabel,
       W / 2,
-      phoneSectionTop - bodyH * 0.08,
+      pillY + (pillH - callLabelSize * 0.72) / 2,
       callLabelSize,
-      cPhoneAccent,
+      rgb(1, 1, 1),
     );
 
     const phoneSize = Math.min(
-      fitFontSize(fontBold, phone1, W * 0.84, bodyH * 0.115, 22),
-      fitFontSize(fontBold, phone2, W * 0.84, bodyH * 0.115, 22),
+      fitFontSize(fontBold, phone1, W * 0.72, bodyH * 0.115, 22),
+      fitFontSize(fontBold, phone2, W * 0.72, bodyH * 0.115, 22),
     );
-    drawCenteredText(
-      page,
-      fontBold,
-      phone1,
-      W / 2,
-      phoneSectionTop - bodyH * 0.21,
-      phoneSize,
-      cPhoneText,
-    );
-    drawCenteredText(
-      page,
-      fontBold,
-      phone2,
-      W / 2,
-      phoneSectionTop - bodyH * 0.34,
-      phoneSize,
-      cPhoneText,
-    );
+    const iconRadius = phoneSize * 0.34;
+    const phone1W = fontBold.widthOfTextAtSize(phone1, phoneSize);
+    const phone2W = fontBold.widthOfTextAtSize(phone2, phoneSize);
+    const blockW = Math.max(phone1W, phone2W) + iconRadius * 2.6;
+    const blockLeft = (W - blockW) / 2;
+    const phoneTextX = blockLeft + iconRadius * 2.5;
 
-    // QR CARD
-    const qrCardW = W * 0.74;
-    const qrCardH = bodyH * 0.56;
+    const phone1Y = pillY - bodyH * 0.125;
+    drawPhoneBadge(
+      page,
+      fontBold,
+      blockLeft + iconRadius,
+      phone1Y + phoneSize * 0.35,
+      iconRadius,
+      cPhoneAccent,
+      rgb(1, 1, 1),
+    );
+    page.drawText(phone1, {
+      x: phoneTextX,
+      y: phone1Y,
+      size: phoneSize,
+      font: fontBold,
+      color: cPhoneText,
+    });
+
+    const phone2Y = phone1Y - bodyH * 0.125;
+    drawPhoneBadge(
+      page,
+      fontBold,
+      blockLeft + iconRadius,
+      phone2Y + phoneSize * 0.35,
+      iconRadius,
+      cQrHeaderBg,
+      rgb(1, 1, 1),
+    );
+    page.drawText(phone2, {
+      x: phoneTextX,
+      y: phone2Y,
+      size: phoneSize,
+      font: fontBold,
+      color: cPhoneText,
+    });
+
+    // LARGE QR CARD (generous separation below phone numbers)
+    const qrCardW = W * 0.78;
+    const qrCardH = bodyH * 0.52;
     const qrCardX = (W - qrCardW) / 2;
-    const qrCardY = bodyY + bodyH * 0.05;
+    const qrCardY = bodyY + bodyH * 0.04;
     const qrBorder = Math.max(4, W * 0.008);
 
     page.drawRectangle({
@@ -562,7 +654,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderWidth: qrBorder,
     });
 
-    const qrBannerH = qrCardH * 0.16;
+    const qrBannerH = qrCardH * 0.15;
     page.drawRectangle({
       x: qrCardX,
       y: qrCardY + qrCardH - qrBannerH,
@@ -570,8 +662,8 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: qrBannerH,
       color: cQrHeaderBg,
     });
-    const qrTitle = "SCAN TO CHECK AVAILABILITY";
-    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.45, 11);
+    const qrTitle = "SCAN FOR AVAILABILITY";
+    const qrTitleSize = fitFontSize(fontBold, qrTitle, qrCardW * 0.9, qrBannerH * 0.48, 11);
     drawCenteredText(
       page,
       fontBold,
@@ -582,9 +674,9 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cQrHeaderText,
     );
 
-    const qrBottomH = qrCardH * 0.12;
-    const availH = qrCardH - qrBannerH - qrBottomH - qrBorder * 2;
-    const qrSize = Math.min(qrCardW - qrBorder * 4, availH) * 0.94;
+    const qrBottomH = qrCardH * 0.115;
+    const availH = qrCardH - qrBannerH - qrBottomH - qrBorder * 1.5;
+    const qrSize = Math.min(qrCardW - qrBorder * 3, availH) * 0.96;
     drawVectorQr(
       page,
       input.qrUrl,
@@ -593,19 +685,19 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       qrSize,
     );
 
-    const qrSub = "LIVE BOYS & GIRLS PG BEDS";
+    const qrSub = "CHECK LIVE ROOMS & RENT";
     const qrSubSize = fitFontSize(fontBold, qrSub, qrCardW * 0.88, qrBottomH * 0.48, 10);
     drawCenteredText(
       page,
       fontBold,
       qrSub,
       W / 2,
-      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder,
+      qrCardY + (qrBottomH - qrSubSize * 0.72) / 2 + qrBorder * 0.8,
       qrSubSize,
       cBodyText,
     );
 
-    // 4. FOOTER
+    // 4. FOOTER (ADDRESS + EXACT 5 FACILITIES — SAFE ABOVE BOTTOM EYELETS)
     page.drawRectangle({
       x: outerBorder,
       y: outerBorder,
@@ -613,24 +705,54 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: footerH - outerBorder,
       color: cFooterBg,
     });
-    const addrSize = fitFontSize(fontBold, address, W * 0.9, footerH * 0.24, 11);
+    const addrSize = fitFontSize(fontBold, address, W * 0.88, footerH * 0.21, 11);
     drawCenteredText(
       page,
       fontBold,
       address,
       W / 2,
-      outerBorder + footerH * 0.55,
+      outerBorder + footerH * 0.68,
       addrSize,
       cFooterText,
     );
-    if (shortAmenities) {
-      const amenSize = fitFontSize(fontBold, shortAmenities, W * 0.9, footerH * 0.14, 9);
+    const cleanAmenities = input.amenities
+      .slice(0, 6)
+      .map((a) => toWinAnsiSafe(a))
+      .filter(Boolean);
+    if (cleanAmenities.length >= 4) {
+      const splitAt = Math.floor(cleanAmenities.length / 2);
+      const line1 = cleanAmenities.slice(0, splitAt).join("   |   ");
+      const line2 = cleanAmenities.slice(splitAt).join("   |   ");
+      const lineSize = Math.min(
+        fitFontSize(fontBold, line1, W * 0.84, footerH * 0.145, 9),
+        fitFontSize(fontBold, line2, W * 0.84, footerH * 0.145, 9),
+      );
       drawCenteredText(
         page,
         fontBold,
-        shortAmenities,
+        line1,
         W / 2,
-        outerBorder + footerH * 0.22,
+        outerBorder + footerH * 0.44,
+        lineSize,
+        cFooterAccent,
+      );
+      drawCenteredText(
+        page,
+        fontBold,
+        line2,
+        W / 2,
+        outerBorder + footerH * 0.24,
+        lineSize,
+        cFooterAccent,
+      );
+    } else if (amenitiesLine) {
+      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.84, footerH * 0.15, 9);
+      drawCenteredText(
+        page,
+        fontBold,
+        amenitiesLine,
+        W / 2,
+        outerBorder + footerH * 0.34,
         amenSize,
         cFooterAccent,
       );

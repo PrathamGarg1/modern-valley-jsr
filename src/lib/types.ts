@@ -1,48 +1,47 @@
 export type OverallStatus = "available" | "limited" | "full";
-export type RoomGender = "boys" | "girls";
-export type AcType = "AC" | "Non-AC" | "Cooler";
 
 export interface PgSettings {
   headline: string;
   propertyName: string;
   subtitle: string;
+  isNewlyBuilt: boolean;
   address: string;
   landmark: string;
   mapsUrl: string;
   phonePrimary: string;
   phoneSecondary: string;
+  rentMin: number;
+  rentMax: number;
   overallStatus: OverallStatus;
   announcement: string;
   amenities: string[];
   updatedAt: string;
 }
 
-export interface PgRoom {
-  id: number;
-  title: string;
-  gender: RoomGender;
-  acType: AcType;
-  totalBeds: number;
-  availableBeds: number;
-  monthlyRent: number;
-  securityDeposit: number;
-  highlights: string;
-  isActive: boolean;
+export interface PgFloor {
+  id: string;
+  name: string;
+  totalRooms: number;
+  bookedRooms: number;
   sortOrder: number;
-  updatedAt: string;
+}
+
+export interface PgPhoto {
+  id: string;
+  pathname: string;
+  caption: string;
+  contentType: string;
+  uploadedAt: string;
 }
 
 export interface AvailabilityPayload {
   settings: PgSettings;
-  rooms: PgRoom[];
+  floors: PgFloor[];
+  photos: PgPhoto[];
   summary: {
-    boysAvailableBeds: number;
-    boysTotalBeds: number;
-    girlsAvailableBeds: number;
-    girlsTotalBeds: number;
-    totalAvailableBeds: number;
-    totalBeds: number;
-    startingRent: number | null;
+    totalRooms: number;
+    bookedRooms: number;
+    availableRooms: number;
   };
 }
 
@@ -154,27 +153,17 @@ export interface BoardSizeSpec {
 export const BOARD_SIZE_SPECS: Record<BoardSizeId, BoardSizeSpec> = {
   "3x2ft": {
     id: "3x2ft",
-    label: "3 ft × 2 ft Flex",
+    label: "3 ft × 2 ft (Horizontal)",
     dimensionsLabel: "36 × 24 inches (1:1 Print Vector)",
-    useCase: "Standard front gate & boundary wall flex board",
+    useCase: "Standard horizontal front gate & boundary wall flex",
     orientation: "landscape",
     widthPt: 2592,
     heightPt: 1728,
     aspectRatio: "3 / 2",
   },
-  "4x3ft": {
-    id: "4x3ft",
-    label: "4 ft × 3 ft Flex",
-    dimensionsLabel: "48 × 36 inches (1:1 Print Vector)",
-    useCase: "Large roadside iron-frame board visible from passing scooters",
-    orientation: "landscape",
-    widthPt: 3456,
-    heightPt: 2592,
-    aspectRatio: "4 / 3",
-  },
   "2x3ft": {
     id: "2x3ft",
-    label: "2 ft × 3 ft Standee / Pillar",
+    label: "2 ft × 3 ft (Vertical)",
     dimensionsLabel: "24 × 36 inches (1:1 Print Vector)",
     useCase: "Vertical gate pillar, electric pole, or standee flex",
     orientation: "portrait",
@@ -182,11 +171,21 @@ export const BOARD_SIZE_SPECS: Record<BoardSizeId, BoardSizeSpec> = {
     heightPt: 2592,
     aspectRatio: "2 / 3",
   },
+  "4x3ft": {
+    id: "4x3ft",
+    label: "4 ft × 3 ft (Large Horizontal)",
+    dimensionsLabel: "48 × 36 inches (1:1 Print Vector)",
+    useCase: "Large roadside iron-frame flex visible from passing scooters",
+    orientation: "landscape",
+    widthPt: 3456,
+    heightPt: 2592,
+    aspectRatio: "4 / 3",
+  },
   a3: {
     id: "a3",
-    label: "A3 Laminated Poster",
+    label: "A3 Poster (Horizontal)",
     dimensionsLabel: "16.5 × 11.7 inches (A3 Landscape)",
-    useCase: "Quick digital print shop poster for notice boards & shops",
+    useCase: "Quick laminated print-shop poster for walls & notice boards",
     orientation: "landscape",
     widthPt: 1190.55,
     heightPt: 841.89,
@@ -224,6 +223,13 @@ export function formatInr(amount: number): string {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+export function formatRentRange(rentMin: number, rentMax: number): string {
+  if (rentMin >= rentMax) {
+    return formatInr(rentMin);
+  }
+  return `${formatInr(rentMin)} – ${formatInr(rentMax)}`;
 }
 
 export function sanitizeHttpUrl(input: string): string | null {

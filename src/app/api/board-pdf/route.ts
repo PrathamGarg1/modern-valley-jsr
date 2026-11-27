@@ -58,10 +58,11 @@ export async function GET(request: NextRequest) {
       qrUrl = validated;
     }
 
-    const { settings } = await getAvailability(false);
+    const { settings } = await getAvailability();
     const pdfBytes = await generateBoardPdfBytes({
       headline: settings.headline,
       subtitle: settings.subtitle,
+      isNewlyBuilt: settings.isNewlyBuilt,
       phonePrimary: settings.phonePrimary,
       phoneSecondary: settings.phoneSecondary,
       address: settings.address,
@@ -72,7 +73,8 @@ export async function GET(request: NextRequest) {
       showEyelets,
     });
 
-    const filename = `house78-tolet-signboard-${sizeId}-${schemeId}.pdf`;
+    const orientation = BOARD_SIZE_SPECS[sizeId].orientation === "portrait" ? "vertical" : "horizontal";
+    const filename = `house78-tolet-${orientation}-${sizeId}-${schemeId}.pdf`;
     return new NextResponse(Buffer.from(pdfBytes), {
       status: 200,
       headers: {

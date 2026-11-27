@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const data = await getAvailability(false);
+    const data = await getAvailability();
     return NextResponse.json(data, {
       headers: {
         "Cache-Control": "no-store",

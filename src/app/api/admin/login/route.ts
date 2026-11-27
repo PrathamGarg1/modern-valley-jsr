@@ -61,6 +61,6 @@ export async function POST(request: NextRequest) {
 
   resetLoginRateLimit(request);
   await createAdminSession();
-  const data = await getAvailability(true);
+  const data = await getAvailability();
   return NextResponse.json({ authenticated: true, data });
 }

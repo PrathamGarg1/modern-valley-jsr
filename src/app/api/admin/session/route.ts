@@ -24,7 +24,7 @@ export async function GET() {
       );
     }
 
-    const data = await getAvailability(true);
+    const data = await getAvailability();
     return NextResponse.json(
       {
         authenticated: true,
