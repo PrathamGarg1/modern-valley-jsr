@@ -35,25 +35,25 @@
 }
 
 :root {
-  --background: #fafafa;
-  --foreground: #111827;
+  --background: #f5f3ee;
+  --foreground: #0f1e36;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #0f1e36;
   --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #111827;
+  --popover-foreground: #0f1e36;
+  --primary: #0f1e36;
   --primary-foreground: #ffffff;
-  --secondary: #f3f4f6;
-  --secondary-foreground: #111827;
-  --muted: #f3f4f6;
-  --muted-foreground: #525b6b;
-  --accent: #0f5132;
+  --secondary: #ece8df;
+  --secondary-foreground: #0f1e36;
+  --muted: #ece8df;
+  --muted-foreground: #526074;
+  --accent: #c68a2e;
   --accent-foreground: #ffffff;
   --destructive: #b91c1c;
-  --border: #e5e7eb;
-  --input: #d1d5db;
-  --ring: #111827;
-  --radius: 0.625rem;
+  --border: #e3dfd6;
+  --input: #d5cfc3;
+  --ring: #0f1e36;
+  --radius: 0.75rem;
 }
 
 @layer base {
@@ -74,13 +74,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+.hero-blueprint {
+  background-color: #0f1e36;
+  background-image:
+    radial-gradient(circle at 85% 15%, rgba(198, 138, 46, 0.22), transparent 45%),
+    radial-gradient(circle at 10% 90%, rgba(30, 64, 118, 0.45), transparent 50%),
+    linear-gradient(135deg, #0c192d 0%, #132847 55%, #0f1e36 100%);
+}
+
 .hatch-occupied {
-  background-color: #f4f4f5;
+  background-color: #f4f2ed;
   background-image: repeating-linear-gradient(
     -45deg,
     transparent,
     transparent 6px,
-    rgba(17, 24, 39, 0.045) 6px,
-    rgba(17, 24, 39, 0.045) 7px
+    rgba(15, 30, 54, 0.045) 6px,
+    rgba(15, 30, 54, 0.045) 7px
   );
 }
