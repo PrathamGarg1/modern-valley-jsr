@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, FileDown, Lock, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, FileDown, Lock, Phone } from "lucide-react";
 
 interface SiteHeaderProps {
   activePath: "/" | "/board" | "/admin";
@@ -17,44 +17,34 @@ export function SiteHeader({
   const isOwnerArea = activePath === "/admin" || activePath === "/board";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#DBE3EE] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 group min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D90429] text-white shadow-xs transition-transform group-hover:scale-[1.03]">
-            <span className="font-display text-lg font-extrabold tracking-wide leading-none">
-              78
-            </span>
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-extrabold tracking-tight text-[#0B1F3A] sm:text-base">
-                {propertyName}
-              </span>
-              <span className="rounded bg-[#FFD400] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-                NEW
-              </span>
-            </div>
-            <p className="flex items-center gap-1 truncate text-[11px] font-medium text-slate-500">
-              <MapPin className="h-3 w-3 shrink-0 text-[#D90429]" />
-              Modern Valley, Khanpur · Near CU
-            </p>
-          </div>
+    <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-[#FAFAFA]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
+        <Link
+          href="/"
+          className="flex items-baseline gap-2.5 min-w-0 group"
+        >
+          <span className="font-display text-base font-semibold tracking-tight text-[#111827] truncate">
+            {propertyName}
+          </span>
+          <span className="hidden text-xs text-[#6B7280] sm:inline truncate">
+            Modern Valley, Khanpur
+          </span>
         </Link>
 
         {isOwnerArea ? (
-          <nav className="flex items-center gap-1.5 sm:gap-2">
+          <nav className="flex items-center gap-1">
             <Link
               href="/"
-              className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0B1F3A] sm:px-3 sm:text-sm"
+              className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#525B6B] transition-colors hover:bg-[#F3F4F6] hover:text-[#111827] sm:text-sm"
             >
               Live Site
             </Link>
             <Link
               href="/board"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                 activePath === "/board"
-                  ? "bg-[#0B1F3A] text-white"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-[#0B1F3A]"
+                  ? "bg-[#111827] text-white"
+                  : "text-[#525B6B] hover:bg-[#F3F4F6] hover:text-[#111827]"
               }`}
             >
               <FileDown className="h-3.5 w-3.5" />
@@ -62,10 +52,10 @@ export function SiteHeader({
             </Link>
             <Link
               href="/admin"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                 activePath === "/admin"
-                  ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
-                  : "border-[#DBE3EE] bg-slate-50 text-[#0B1F3A] hover:bg-slate-100"
+                  ? "bg-[#111827] text-white"
+                  : "text-[#525B6B] hover:bg-[#F3F4F6] hover:text-[#111827]"
               }`}
             >
               <Lock className="h-3.5 w-3.5" />
@@ -73,22 +63,22 @@ export function SiteHeader({
             </Link>
           </nav>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <a
               href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DBE3EE] bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-[#0B1F3A] transition-colors hover:bg-slate-100"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#525B6B] transition-colors hover:text-[#111827] sm:text-sm"
             >
-              <ExternalLink className="h-3.5 w-3.5 text-[#D90429]" />
-              <span>Location</span>
+              <span>Directions</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
             <a
               href={`tel:${phonePrimary}`}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#14325B]"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-md bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#1F2937]"
             >
-              <Phone className="h-3.5 w-3.5 text-[#FFD400]" />
-              <span>Call Now</span>
+              <Phone className="h-3.5 w-3.5" />
+              <span>Call owner</span>
             </a>
           </div>
         )}

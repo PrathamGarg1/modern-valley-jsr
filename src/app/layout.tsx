@@ -1,33 +1,33 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Instrument_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const barlowCondensed = Barlow_Condensed({
+const instrumentSans = Instrument_Sans({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["500", "600", "700"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
-  title: "TO-LET | House No. 78 PG for Boys & Girls — Modern Valley, Khanpur (Near CU)",
+  title: "House No. 78 PG — Modern Valley, Khanpur (Near CU)",
   description:
-    "Check live Boys & Girls PG room availability, monthly rent, and amenities at House No. 78, Modern Valley, Khanpur, Near Chandigarh University. Call 7986988970 or 9646103945.",
+    "Newly built PG for Boys & Girls at House No. 78, Modern Valley, Khanpur, near Chandigarh University. Live floor-wise room availability, fixed rent ₹9,000–₹10,000/mo, and direct owner contact.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B1F3A",
+  themeColor: "#FAFAFA",
   width: "device-width",
   initialScale: 1,
 };
@@ -40,9 +40,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${barlowCondensed.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${instrumentSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F6F8FB] text-[#0B1F3A] selection:bg-[#FFD400] selection:text-[#0B1F3A]">
+      <body className="min-h-full flex flex-col bg-[#FAFAFA] text-[#111827] selection:bg-[#111827] selection:text-white">
         {children}
       </body>
     </html>

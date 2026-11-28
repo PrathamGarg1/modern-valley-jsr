@@ -35,25 +35,25 @@
 }
 
 :root {
-  --background: #f6f8fb;
-  --foreground: #0b1f3a;
+  --background: #fafafa;
+  --foreground: #111827;
   --card: #ffffff;
-  --card-foreground: #0b1f3a;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #0b1f3a;
-  --primary: #0b1f3a;
+  --popover-foreground: #111827;
+  --primary: #111827;
   --primary-foreground: #ffffff;
-  --secondary: #eef2f7;
-  --secondary-foreground: #0b1f3a;
-  --muted: #eef2f7;
-  --muted-foreground: #475569;
-  --accent: #ffd400;
-  --accent-foreground: #0b1f3a;
-  --destructive: #d90429;
-  --border: #dbe3ee;
-  --input: #cbd5e1;
-  --ring: #0b1f3a;
-  --radius: 0.75rem;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #111827;
+  --muted: #f3f4f6;
+  --muted-foreground: #525b6b;
+  --accent: #0f5132;
+  --accent-foreground: #ffffff;
+  --destructive: #b91c1c;
+  --border: #e5e7eb;
+  --input: #d1d5db;
+  --ring: #111827;
+  --radius: 0.625rem;
 }
 
 @layer base {
@@ -72,4 +72,15 @@
 .font-mono-num {
   font-family: var(--font-mono), monospace;
   font-variant-numeric: tabular-nums;
+}
+
+.hatch-occupied {
+  background-color: #f4f4f5;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    rgba(17, 24, 39, 0.045) 6px,
+    rgba(17, 24, 39, 0.045) 7px
+  );
 }

@@ -2,51 +2,32 @@
 
 import { useState } from "react";
 import {
-  Building2,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
+  ArrowUpRight,
+  Bath,
+  BookOpen,
+  Check,
   MapPin,
   MessageCircle,
   Phone,
   RefreshCw,
-  Sparkles,
+  Refrigerator,
+  WashingMachine,
+  Wifi,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   buildWhatsAppUrl,
   formatIndianPhone,
   formatRentRange,
   type AvailabilityPayload,
-  type OverallStatus,
 } from "@/lib/types";
 
 interface AvailabilityBoardProps {
   initialData: AvailabilityPayload;
 }
 
-function getStatusMeta(status: OverallStatus, availableRooms: number) {
-  if (status === "full" || availableRooms === 0) {
-    return {
-      label: "All Rooms Booked",
-      dotClass: "bg-[#D90429]",
-    };
-  }
-  if (status === "limited" || availableRooms <= 3) {
-    return {
-      label: `Only ${availableRooms} Room${availableRooms === 1 ? "" : "s"} Left`,
-      dotClass: "bg-[#F59E0B] animate-pulse",
-    };
-  }
-  return {
-    label: `${availableRooms} Rooms Available Now`,
-    dotClass: "bg-emerald-400 animate-pulse",
-  };
-}
-
 function formatUpdatedTime(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Updated recently";
+  if (Number.isNaN(date.getTime())) return "Recently";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
@@ -55,13 +36,33 @@ function formatUpdatedTime(iso: string): string {
   }).format(date);
 }
 
+function getFacilityIcon(name: string) {
+  const lower = name.toLowerCase();
+  if (lower.includes("washroom") || lower.includes("bath")) return Bath;
+  if (lower.includes("study") || lower.includes("table") || lower.includes("almirah"))
+    return BookOpen;
+  if (lower.includes("wi-fi") || lower.includes("wifi")) return Wifi;
+  if (lower.includes("fridge") || lower.includes("refrigerator")) return Refrigerator;
+  if (lower.includes("washing")) return WashingMachine;
+  return Check;
+}
+
+function toCleanSubtitle(raw: string): string {
+  if (raw.trim().toUpperCase() === "PG FOR BOYS / GIRLS") {
+    return "PG for Boys & Girls";
+  }
+  return raw;
+}
+
 export function AvailabilityBoard({ initialData }: AvailabilityBoardProps) {
   const [data, setData] = useState<AvailabilityPayload>(initialData);
   const [refreshing, setRefreshing] = useState(false);
 
   const { settings, floors, photos, summary } = data;
-  const statusMeta = getStatusMeta(settings.overallStatus, summary.availableRooms);
   const rentDisplay = formatRentRange(settings.rentMin, settings.rentMax);
+
+  // Stack floors top-to-bottom like a physical building elevation (Third -> Ground)
+  const elevationFloors = [...floors].sort((a, b) => b.sortOrder - a.sortOrder);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -81,326 +82,329 @@ export function AvailabilityBoard({ initialData }: AvailabilityBoardProps) {
     `Hi, I checked availability for ${settings.propertyName} (${settings.address}). Rent ${rentDisplay}/mo. I'd like to visit and see an available room.`,
   );
 
+  const isOpen = settings.overallStatus !== "full" && summary.availableRooms > 0;
+
   return (
-    <div className="pb-24 sm:pb-12">
-      {/* CLEAN ARCHITECTURAL HERO */}
-      <section className="border-b border-[#DBE3EE] bg-[#0B1F3A] text-white">
-        <div className="mx-auto max-w-4xl px-4 py-7 sm:px-6 sm:py-9">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-[#D90429] px-2.5 py-0.5 font-display text-base font-extrabold tracking-widest text-white uppercase">
-                {settings.headline}
+    <main className="mx-auto w-full max-w-4xl px-4 pb-28 pt-8 sm:px-6 sm:pb-16 sm:pt-12">
+      {/* 1. ARCHITECTURAL HEADER & CORE SPECS */}
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#525B6B]">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isOpen ? "bg-[#0F5132]" : "bg-[#B91C1C]"
+              }`}
+            />
+            <span>
+              {settings.isNewlyBuilt ? "Newly Built · " : ""}
+              {toCleanSubtitle(settings.subtitle)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#525B6B] transition-colors hover:text-[#111827] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
+            <span>
+              {refreshing ? "Refreshing…" : `Updated ${formatUpdatedTime(settings.updatedAt)}`}
+            </span>
+          </button>
+        </div>
+
+        <h1 className="mt-3 font-display text-3xl font-semibold tracking-[-0.03em] text-[#111827] sm:text-5xl">
+          {settings.propertyName}
+        </h1>
+        <p className="mt-2 text-sm text-[#525B6B] sm:text-base">
+          {settings.address}
+        </p>
+
+        {settings.announcement && (
+          <div className="mt-4 border-l-2 border-[#0F5132] bg-[#F3F4F6]/80 py-2.5 pl-4 pr-3 text-sm text-[#111827]">
+            {settings.announcement}
+          </div>
+        )}
+
+        {/* SINGLE UNIFIED SPEC & CONTACT STRIP */}
+        <div className="mt-7 grid divide-y divide-[#E5E7EB] overflow-hidden rounded-xl border border-[#E5E7EB] bg-white sm:grid-cols-12 sm:divide-x sm:divide-y-0">
+          {/* Availability */}
+          <div className="p-5 sm:col-span-4">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280]">
+              Availability
+            </p>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="font-display text-3xl font-semibold tracking-tight text-[#111827] tabular-nums">
+                {summary.availableRooms}
               </span>
-              {settings.isNewlyBuilt && (
-                <span className="rounded-md bg-[#FFD400] px-2.5 py-0.5 text-xs font-extrabold tracking-wide text-[#0B1F3A] uppercase">
-                  Newly Built
-                </span>
-              )}
-              <span className="rounded-md border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white uppercase">
-                {settings.subtitle}
+              <span className="text-sm text-[#6B7280] tabular-nums">
+                of {summary.totalRooms} rooms open
               </span>
             </div>
-
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:bg-white/20 disabled:opacity-60"
-            >
-              <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
-              <span>{refreshing ? "Updating..." : "Refresh"}</span>
-            </button>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              {summary.bookedRooms === 0
+                ? "All rooms currently open"
+                : `${summary.bookedRooms} booked · Ready to move in`}
+            </p>
           </div>
 
-          <div className="mt-5 grid gap-6 md:grid-cols-12 md:items-center">
-            <div className="md:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold">
-                <span className={`h-2 w-2 rounded-full ${statusMeta.dotClass}`} />
-                <span>{statusMeta.label}</span>
-              </div>
-
-              <h1 className="mt-3 font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
-                {settings.propertyName}
-              </h1>
-
-              <p className="mt-1.5 flex items-start gap-2 text-sm font-medium text-slate-200 sm:text-base">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FFD400]" />
-                <span>{settings.address}</span>
-              </p>
-
-              {settings.announcement && (
-                <div className="mt-3.5 flex items-start gap-2 rounded-xl border border-[#FFD400]/35 bg-[#FFD400]/12 px-3 py-2 text-xs text-[#FFF6CC] sm:text-sm">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#FFD400]" />
-                  <span>{settings.announcement}</span>
-                </div>
-              )}
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                <a
-                  href={`tel:${settings.phonePrimary}`}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#FFD400] px-4 py-2.5 text-sm font-extrabold text-[#0B1F3A] shadow-xs transition-transform hover:bg-[#f5cb00] active:scale-[0.98]"
-                >
-                  <Phone className="h-4 w-4" />
-                  <span className="font-mono-num">{formatIndianPhone(settings.phonePrimary)}</span>
-                </a>
-                <a
-                  href={`tel:${settings.phoneSecondary}`}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-white/20"
-                >
-                  <Phone className="h-4 w-4 text-[#FFD400]" />
-                  <span className="font-mono-num">{formatIndianPhone(settings.phoneSecondary)}</span>
-                </a>
-                <a
-                  href={whatsAppHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#15803D]"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
+          {/* Rent */}
+          <div className="p-5 sm:col-span-4">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280]">
+              Monthly Rent
+            </p>
+            <div className="mt-2 flex items-baseline gap-1">
+              <span className="font-display text-2xl font-semibold tracking-tight text-[#111827] tabular-nums sm:text-[26px]">
+                {rentDisplay}
+              </span>
             </div>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              Fixed monthly tariff · Per room
+            </p>
+          </div>
 
-            {/* CLEAN AVAILABILITY & RENT CARD */}
-            <div className="md:col-span-5">
-              <div className="rounded-2xl bg-white p-4 text-[#0B1F3A] shadow-xl sm:p-5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Live Room Status
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                    <Clock className="h-3 w-3" />
-                    {formatUpdatedTime(settings.updatedAt)}
-                  </span>
-                </div>
+          {/* Direct Contact */}
+          <div className="flex flex-col justify-between gap-2.5 p-5 sm:col-span-4">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#6B7280]">
+              Direct Owner Contact
+            </p>
+            <div className="space-y-1.5">
+              <a
+                href={`tel:${settings.phonePrimary}`}
+                className="flex items-center justify-between text-sm font-semibold text-[#111827] transition-colors hover:text-[#0F5132]"
+              >
+                <span className="tabular-nums tracking-tight">
+                  {formatIndianPhone(settings.phonePrimary)}
+                </span>
+                <span className="text-xs font-medium text-[#6B7280]">Call</span>
+              </a>
+              <a
+                href={`tel:${settings.phoneSecondary}`}
+                className="flex items-center justify-between text-sm font-medium text-[#374151] transition-colors hover:text-[#0F5132]"
+              >
+                <span className="tabular-nums tracking-tight">
+                  {formatIndianPhone(settings.phoneSecondary)}
+                </span>
+                <span className="text-xs font-medium text-[#6B7280]">Call</span>
+              </a>
+            </div>
+            <a
+              href={whatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F5132] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0B3D26]"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Message on WhatsApp</span>
+            </a>
+          </div>
+        </div>
+      </section>
 
-                <div className="mt-3.5 flex items-baseline justify-between gap-2">
-                  <div>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-display text-5xl font-extrabold leading-none text-[#0B1F3A] font-mono-num">
-                        {summary.availableRooms}
-                      </span>
-                      <span className="text-sm font-bold text-slate-500">
-                        / {summary.totalRooms} available
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs font-semibold text-slate-500">
-                      {summary.bookedRooms} already booked
+      {/* 2. SIGNATURE: 4-STOREY BUILDING ELEVATION FLOOR PLAN */}
+      <section className="mt-12">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-semibold tracking-tight text-[#111827]">
+              Building Floor Plan
+            </h2>
+            <p className="mt-0.5 text-xs text-[#6B7280]">
+              Top floor down to ground · Live room status across all {floors.length} floors
+            </p>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-[#525B6B]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[2px] border border-[#0F5132]/40 bg-[#ECFDF5]" />
+              Available
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="hatch-occupied h-2.5 w-2.5 rounded-[2px] border border-[#D1D5DB]" />
+              Booked
+            </span>
+          </div>
+        </div>
+
+        {/* Architectural Building Cross-Section */}
+        <div className="mt-4 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+          {/* Subtle roof cap line */}
+          <div className="h-1 w-full bg-[#111827]" />
+
+          <div className="divide-y divide-[#E5E7EB]">
+            {elevationFloors.map((floor) => {
+              const openCount = Math.max(0, floor.totalRooms - floor.bookedRooms);
+              return (
+                <div
+                  key={floor.id}
+                  className="grid items-center gap-3 px-4 py-4 sm:grid-cols-12 sm:gap-4 sm:px-5"
+                >
+                  {/* Floor label */}
+                  <div className="flex items-baseline justify-between sm:col-span-3 sm:block">
+                    <h3 className="text-sm font-semibold text-[#111827]">
+                      {floor.name}
+                    </h3>
+                    <p className="text-xs text-[#6B7280] tabular-nums sm:mt-0.5">
+                      {openCount} of {floor.totalRooms} open
                     </p>
                   </div>
 
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-extrabold ${
-                      summary.availableRooms > 0
-                        ? "bg-emerald-100 text-emerald-900"
-                        : "bg-red-100 text-[#B91C1C]"
-                    }`}
-                  >
-                    {summary.availableRooms > 0 ? "Open" : "Full"}
-                  </span>
+                  {/* Proportional 4-column room grid so 2-room top floor reads as a real terrace storey */}
+                  <div className="grid grid-cols-2 gap-2 sm:col-span-9 sm:grid-cols-4">
+                    {Array.from({ length: floor.totalRooms }).map((_, idx) => {
+                      const isBooked = idx < floor.bookedRooms;
+                      return (
+                        <div
+                          key={`${floor.id}-room-${idx}`}
+                          className={`flex items-center justify-between rounded-md border px-3 py-2.5 text-xs ${
+                            isBooked
+                              ? "hatch-occupied border-[#E5E7EB] text-[#9CA3AF]"
+                              : "border-[#D1FAE5] bg-[#F7FDF9] text-[#111827]"
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isBooked ? "bg-[#D1D5DB]" : "bg-[#0F5132]"
+                              }`}
+                            />
+                            Room {idx + 1}
+                          </span>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              isBooked ? "text-[#9CA3AF]" : "text-[#0F5132]"
+                            }`}
+                          >
+                            {isBooked ? "Booked" : "Open"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
-                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5">
-                  <span className="text-xs font-bold uppercase tracking-wide text-[#78350F]">
-                    Monthly Rent
-                  </span>
-                  <span className="font-mono-num text-base font-extrabold text-[#0B1F3A]">
-                    {rentDisplay}
-                    <span className="text-xs font-semibold text-slate-500">/mo</span>
-                  </span>
+      {/* 3. FACILITIES & LOCATION — CLEAN TWO-COLUMN EDITORIAL SPLIT */}
+      <section className="mt-12 grid gap-10 border-t border-[#E5E7EB] pt-10 md:grid-cols-12">
+        <div className="md:col-span-7">
+          <h2 className="font-display text-xl font-semibold tracking-tight text-[#111827]">
+            Included in Every Room
+          </h2>
+          <p className="mt-1 text-xs text-[#6B7280]">
+            Standard amenities provided across all four floors
+          </p>
+
+          <ul className="mt-5 divide-y divide-[#E5E7EB] border-y border-[#E5E7EB]">
+            {settings.amenities.map((amenity) => {
+              const Icon = getFacilityIcon(amenity);
+              return (
+                <li
+                  key={amenity}
+                  className="flex items-center gap-3 py-3 text-sm font-medium text-[#111827]"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-[#525B6B]" />
+                  <span>{amenity}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="flex flex-col justify-between md:col-span-5">
+          <div>
+            <h2 className="font-display text-xl font-semibold tracking-tight text-[#111827]">
+              Location
+            </h2>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              Exact pin for visiting in person
+            </p>
+
+            <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-white p-5">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#111827]" />
+                <div>
+                  <p className="text-sm font-medium leading-relaxed text-[#111827]">
+                    {settings.address}
+                  </p>
+                  {settings.landmark && (
+                    <p className="mt-1 text-xs text-[#6B7280]">{settings.landmark}</p>
+                  )}
                 </div>
               </div>
+
+              <a
+                href={settings.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#111827] bg-[#111827] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#1F2937]"
+              >
+                <span>Open in Google Maps</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
             </div>
           </div>
         </div>
       </section>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-6">
-        {/* FLOOR-BY-FLOOR AVAILABILITY */}
-        <Card className="border-[#DBE3EE] bg-white">
-          <CardContent className="p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-[#D90429]" />
-                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                  Floor-Wise Availability
-                </h2>
-              </div>
-              <span className="text-xs font-semibold text-slate-500">
-                {summary.totalRooms} Rooms Total
-              </span>
-            </div>
+      {/* 4. ROOM PHOTOS GALLERY — SHOWN AUTOMATICALLY ONCE OWNER UPLOADS PHOTOS */}
+      {photos.length > 0 && (
+        <section className="mt-12 border-t border-[#E5E7EB] pt-10">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-display text-xl font-semibold tracking-tight text-[#111827]">
+              Photos
+            </h2>
+            <span className="text-xs text-[#6B7280] font-mono-num">
+              {photos.length} {photos.length === 1 ? "image" : "images"}
+            </span>
+          </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {floors.map((floor) => {
-                const open = Math.max(0, floor.totalRooms - floor.bookedRooms);
-                return (
-                  <div
-                    key={floor.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-extrabold text-[#0B1F3A]">{floor.name}</h3>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          open > 0
-                            ? "bg-emerald-100 text-emerald-900"
-                            : "bg-slate-200 text-slate-600"
-                        }`}
-                      >
-                        {open > 0 ? `${open} of ${floor.totalRooms} Open` : "Full"}
-                      </span>
-                    </div>
-
-                    {/* Visual room slots */}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {Array.from({ length: floor.totalRooms }).map((_, idx) => {
-                        const isBooked = idx < floor.bookedRooms;
-                        return (
-                          <span
-                            key={`${floor.id}-slot-${idx}`}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold ${
-                              isBooked
-                                ? "bg-slate-200 text-slate-500 line-through"
-                                : "border border-emerald-200 bg-emerald-50 text-emerald-900"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                isBooked ? "bg-slate-400" : "bg-emerald-500"
-                              }`}
-                            />
-                            {isBooked ? "Booked" : "Open"}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* FACILITIES + LOCATION */}
-        <div className="grid gap-6 md:grid-cols-12">
-          <Card className="border-[#DBE3EE] bg-white md:col-span-7">
-            <CardContent className="p-5 sm:p-6">
-              <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                Included Facilities
-              </h2>
-              <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {settings.amenities.map((amenity) => (
-                  <div
-                    key={amenity}
-                    className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-[#0B1F3A]"
-                  >
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>{amenity}</span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-[#DBE3EE] bg-white md:col-span-5">
-            <CardContent className="flex h-full flex-col justify-between p-5 sm:p-6">
-              <div>
-                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                  Exact Location
-                </h2>
-                <p className="mt-2 text-sm font-semibold text-[#0B1F3A]">{settings.address}</p>
-                {settings.landmark && (
-                  <p className="mt-1 text-xs text-slate-500">{settings.landmark}</p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+            {photos.map((photo) => (
+              <figure
+                key={photo.id}
+                className="overflow-hidden rounded-lg border border-[#E5E7EB] bg-white"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/api/photos/${photo.id}`}
+                  alt={photo.caption || "House No. 78 PG room"}
+                  className="aspect-[4/3] w-full object-cover"
+                  loading="lazy"
+                />
+                {photo.caption && (
+                  <figcaption className="px-3 py-2 text-xs text-[#525B6B]">
+                    {photo.caption}
+                  </figcaption>
                 )}
-              </div>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
-              <div className="mt-4 space-y-2">
-                <a
-                  href={settings.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#14325B]"
-                >
-                  <ExternalLink className="h-4 w-4 text-[#FFD400]" />
-                  <span>Open in Google Maps</span>
-                </a>
-                <a
-                  href={whatsAppHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Schedule a Visit on WhatsApp</span>
-                </a>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* ROOM PHOTOS GALLERY — ONLY SHOWN ONCE OWNER UPLOADS PHOTOS */}
-        {photos.length > 0 && (
-          <Card className="border-[#DBE3EE] bg-white">
-            <CardContent className="p-5 sm:p-6">
-              <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                Room &amp; Building Photos
-              </h2>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {photos.map((photo) => (
-                  <figure
-                    key={photo.id}
-                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/photos/${photo.id}`}
-                      alt={photo.caption || "House No. 78 PG room photo"}
-                      className="aspect-[4/3] w-full object-cover"
-                      loading="lazy"
-                    />
-                    {photo.caption && (
-                      <figcaption className="px-3 py-2 text-xs font-semibold text-slate-700">
-                        {photo.caption}
-                      </figcaption>
-                    )}
-                  </figure>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </main>
-
-      {/* STICKY MOBILE CALL / WHATSAPP BAR */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DBE3EE] bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-md sm:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-2">
+      {/* MINIMAL MOBILE STICKY ACTION BAR */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E7EB] bg-white/95 px-4 py-2.5 backdrop-blur-md sm:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-2.5">
           <a
             href={`tel:${settings.phonePrimary}`}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#0B1F3A] py-2.5 text-xs font-bold text-white"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white py-2.5 text-xs font-semibold text-[#111827]"
           >
-            <Phone className="h-3.5 w-3.5 text-[#FFD400]" />
-            <span>Call 1</span>
-          </a>
-          <a
-            href={`tel:${settings.phoneSecondary}`}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-[#0B1F3A] bg-white py-2.5 text-xs font-bold text-[#0B1F3A]"
-          >
-            <Phone className="h-3.5 w-3.5 text-[#D90429]" />
-            <span>Call 2</span>
+            <Phone className="h-3.5 w-3.5" />
+            <span>Call Owner</span>
           </a>
           <a
             href={whatsAppHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] py-2.5 text-xs font-bold text-white"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F5132] py-2.5 text-xs font-semibold text-white"
           >
             <MessageCircle className="h-3.5 w-3.5" />
             <span>WhatsApp</span>
           </a>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
