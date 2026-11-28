@@ -35,7 +35,7 @@ interface BoardStudioProps {
 export function BoardStudio({ settings, defaultOrigin }: BoardStudioProps) {
   const [schemeId, setSchemeId] = useState<BoardSchemeId>("classic-signal");
   const [sizeId, setSizeId] = useState<BoardSizeId>("3x2ft");
-  const [showEyelets, setShowEyelets] = useState(true);
+  const [showEyelets, setShowEyelets] = useState(false);
   const [qrUrl, setQrUrl] = useState(defaultOrigin);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [qrRenderError, setQrRenderError] = useState<string | null>(null);
@@ -107,9 +107,7 @@ export function BoardStudio({ settings, defaultOrigin }: BoardStudioProps) {
     }
   }
 
-  const ribbonLine = settings.isNewlyBuilt
-    ? `NEWLY BUILT  |  ${settings.subtitle}`
-    : settings.subtitle;
+  const ribbonLine = settings.subtitle;
   const amenitiesStrip = settings.amenities.slice(0, 6).join("  |  ");
 
   return (
@@ -613,7 +611,7 @@ export function BoardStudio({ settings, defaultOrigin }: BoardStudioProps) {
                 ) : (
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
                     <Info className="h-3 w-3 shrink-0" />
-                    <span>Encoded at Error Correction Level H for fast outdoor scanning.</span>
+                    <span>Version 2 (25×25) high-contrast QR for easy long-distance scanning.</span>
                   </p>
                 )}
               </div>

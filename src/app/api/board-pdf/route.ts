@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const rawScheme = searchParams.get("scheme") ?? "classic-signal";
     const rawSize = searchParams.get("size") ?? "3x2ft";
-    const rawEyelets = searchParams.get("eyelets") ?? "1";
+    const rawEyelets = searchParams.get("eyelets") ?? "0";
     const rawUrl = searchParams.get("url");
 
     const schemeId: BoardSchemeId =
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
         : "classic-signal";
     const sizeId: BoardSizeId =
       rawSize in BOARD_SIZE_SPECS ? (rawSize as BoardSizeId) : "3x2ft";
-    const showEyelets = rawEyelets !== "0" && rawEyelets !== "false";
+    const showEyelets = rawEyelets === "1" || rawEyelets === "true";
 
     let qrUrl = resolveOrigin(request);
     if (rawUrl && rawUrl.trim().length > 0) {

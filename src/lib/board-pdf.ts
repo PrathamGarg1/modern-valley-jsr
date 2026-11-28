@@ -235,8 +235,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
   const isPortrait = spec.orientation === "portrait";
 
   const headline = toWinAnsiSafe(input.headline || "TO-LET").toUpperCase();
-  const baseSubtitle = toWinAnsiSafe(input.subtitle || "PG FOR BOYS / GIRLS").toUpperCase();
-  const subtitle = input.isNewlyBuilt ? `NEWLY BUILT  |  ${baseSubtitle}` : baseSubtitle;
+  const subtitle = toWinAnsiSafe(input.subtitle || "PG FOR BOYS / GIRLS").toUpperCase();
   const phone1 = toWinAnsiSafe(formatIndianPhone(input.phonePrimary || "7986988970"));
   const phone2 = toWinAnsiSafe(formatIndianPhone(input.phoneSecondary || "9646103945"));
   const address = toWinAnsiSafe(
@@ -515,7 +514,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cBodyText,
     );
 
-    // 4. BOTTOM ADDRESS & FACILITIES FOOTER (safe above bottom eyelets)
+    // 4. BOTTOM ADDRESS & FACILITIES FOOTER
     page.drawRectangle({
       x: outerBorder,
       y: outerBorder,
@@ -524,25 +523,25 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cFooterBg,
     });
 
-    const addrSize = fitFontSize(fontBold, address, W * 0.88, footerH * 0.31, 12);
+    const addrSize = fitFontSize(fontBold, address, W * 0.9, footerH * 0.34, 12);
     drawCenteredText(
       page,
       fontBold,
       address,
       W / 2,
-      outerBorder + footerH * 0.61,
+      outerBorder + footerH * 0.56,
       addrSize,
       cFooterText,
     );
 
     if (amenitiesLine) {
-      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.86, footerH * 0.195, 9);
+      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.9, footerH * 0.215, 9);
       drawCenteredText(
         page,
         fontBold,
         amenitiesLine,
         W / 2,
-        outerBorder + footerH * 0.32,
+        outerBorder + footerH * 0.22,
         amenSize,
         cFooterAccent,
       );
@@ -736,7 +735,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cBodyText,
     );
 
-    // 4. FOOTER (ADDRESS + EXACT 5 FACILITIES — SAFE ABOVE BOTTOM EYELETS)
+    // 4. FOOTER (ADDRESS + EXACT 5 FACILITIES)
     page.drawRectangle({
       x: outerBorder,
       y: outerBorder,
@@ -744,13 +743,13 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: footerH - outerBorder,
       color: cFooterBg,
     });
-    const addrSize = fitFontSize(fontBold, address, W * 0.88, footerH * 0.21, 11);
+    const addrSize = fitFontSize(fontBold, address, W * 0.9, footerH * 0.23, 11);
     drawCenteredText(
       page,
       fontBold,
       address,
       W / 2,
-      outerBorder + footerH * 0.68,
+      outerBorder + footerH * 0.65,
       addrSize,
       cFooterText,
     );
@@ -763,15 +762,15 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       const line1 = cleanAmenities.slice(0, splitAt).join("   |   ");
       const line2 = cleanAmenities.slice(splitAt).join("   |   ");
       const lineSize = Math.min(
-        fitFontSize(fontBold, line1, W * 0.84, footerH * 0.145, 9),
-        fitFontSize(fontBold, line2, W * 0.84, footerH * 0.145, 9),
+        fitFontSize(fontBold, line1, W * 0.88, footerH * 0.16, 9),
+        fitFontSize(fontBold, line2, W * 0.88, footerH * 0.16, 9),
       );
       drawCenteredText(
         page,
         fontBold,
         line1,
         W / 2,
-        outerBorder + footerH * 0.44,
+        outerBorder + footerH * 0.4,
         lineSize,
         cFooterAccent,
       );
@@ -780,18 +779,18 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
         fontBold,
         line2,
         W / 2,
-        outerBorder + footerH * 0.24,
+        outerBorder + footerH * 0.18,
         lineSize,
         cFooterAccent,
       );
     } else if (amenitiesLine) {
-      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.84, footerH * 0.15, 9);
+      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.88, footerH * 0.16, 9);
       drawCenteredText(
         page,
         fontBold,
         amenitiesLine,
         W / 2,
-        outerBorder + footerH * 0.34,
+        outerBorder + footerH * 0.28,
         amenSize,
         cFooterAccent,
       );
