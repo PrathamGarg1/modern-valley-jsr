@@ -32,41 +32,30 @@ export function BoardStudio({ settings }: BoardStudioProps) {
     return `/api/board-pdf?scheme=${encodeURIComponent(schemeId)}&size=${encodeURIComponent(targetSize)}${showEyelets ? "&eyelets=1" : ""}`;
   }
 
-  const amenitiesStrip = settings.amenities.slice(0, 6).join("  |  ");
-
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0F1E36] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#F3D08B]">
             <Printer className="h-3.5 w-3.5" />
-            <span>1:1 Print-Ready Vector Flex PDFs</span>
+            <span>1:1 Print-Ready Vector Flex PDF</span>
           </div>
           <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0F1E36] sm:text-4xl">
-            TO-LET Sign Board Studio (Horizontal &amp; Vertical)
+            TO-LET Sign Board (3×2 ft Horizontal)
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-[#5A677A]">
-            Download clean Horizontal (3×2 ft / 4×3 ft) and Vertical (2×3 ft) 1:1 vector PDFs ready
-            for direct flex printing — no QR code, extra-large readable phone numbers.
+            Ultra-bold, long-distance readable 3×2 ft flex banner with giant TO-LET header, PG FOR
+            BOYS / GIRLS ribbon, both phone numbers, and address.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={buildPdfUrl("3x2ft")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D80B24] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#b80322] sm:text-sm"
-          >
-            <Download className="h-4 w-4" />
-            <span>Horizontal 3×2 ft PDF</span>
-          </a>
-          <a
-            href={buildPdfUrl("2x3ft")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F1E36] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#193054] sm:text-sm"
-          >
-            <Download className="h-4 w-4 text-[#F3D08B]" />
-            <span>Vertical 2×3 ft PDF</span>
-          </a>
-        </div>
+        <a
+          href={buildPdfUrl("3x2ft")}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D80B24] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#b80322]"
+        >
+          <Download className="h-4 w-4" />
+          <span>Download Horizontal 3×2 ft PDF</span>
+        </a>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
@@ -86,7 +75,6 @@ export function BoardStudio({ settings }: BoardStudioProps) {
                 </Badge>
               </div>
 
-              {/* SCALED SIGN BOARD CANVAS */}
               <div className="flex justify-center rounded-2xl bg-[#ECE8DF] p-3 sm:p-6">
                 <div
                   className="relative w-full overflow-hidden shadow-2xl transition-all"
@@ -108,247 +96,123 @@ export function BoardStudio({ settings }: BoardStudioProps) {
                     </>
                   )}
 
-                  {!isPortrait ? (
-                    <div className="flex h-full flex-col">
-                      {/* Header */}
+                  <div className="flex h-full flex-col">
+                    {/* HUGE TO-LET HEADER */}
+                    <div
+                      className="flex items-center justify-center px-4"
+                      style={{
+                        height: isPortrait ? "28%" : "34%",
+                        backgroundColor: scheme.headerBg,
+                      }}
+                    >
                       <div
-                        className="relative flex items-center justify-center px-4"
-                        style={{ height: "24.5%", backgroundColor: scheme.headerBg }}
-                      >
-                        <div
-                          className="relative flex h-[84%] w-full items-center justify-center"
-                          style={{ border: `2px solid ${scheme.headerBorder}` }}
-                        >
-                          <span
-                            className="font-display font-extrabold leading-none tracking-[0.06em]"
-                            style={{
-                              color: scheme.headerText,
-                              fontSize: "clamp(2rem, 6.2vw, 4.4rem)",
-                            }}
-                          >
-                            {settings.headline}
-                          </span>
-                          {settings.isNewlyBuilt && (
-                            <span
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 border px-2 py-0.5 font-extrabold uppercase tracking-wider"
-                              style={{
-                                backgroundColor: scheme.ribbonBg,
-                                color: scheme.ribbonText,
-                                borderColor: scheme.headerBorder,
-                                fontSize: "clamp(0.5rem, 1.05vw, 0.78rem)",
-                              }}
-                            >
-                              BRAND NEW
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Ribbon */}
-                      <div
-                        className="flex items-center justify-center px-3"
-                        style={{ height: "12.5%", backgroundColor: scheme.ribbonBg }}
+                        className="flex h-[84%] w-full items-center justify-center"
+                        style={{ border: `2px solid ${scheme.headerBorder}` }}
                       >
                         <span
-                          className="font-display font-extrabold uppercase tracking-wide"
+                          className="font-display font-extrabold leading-none tracking-[0.05em]"
                           style={{
-                            color: scheme.ribbonText,
-                            fontSize: "clamp(0.85rem, 2.3vw, 1.7rem)",
+                            color: scheme.headerText,
+                            fontSize: isPortrait
+                              ? "clamp(2.8rem, 8vw, 4.4rem)"
+                              : "clamp(2.6rem, 8.2vw, 6.2rem)",
                           }}
                         >
-                          {settings.subtitle}
+                          {settings.headline}
                         </span>
-                      </div>
-
-                      {/* Centered Phone Body (No QR) */}
-                      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-2">
-                        <div
-                          className="w-[70%] px-3 py-1 text-center font-extrabold uppercase tracking-wider text-white"
-                          style={{
-                            backgroundColor: scheme.phoneAccent,
-                            fontSize: "clamp(0.55rem, 1.2vw, 0.9rem)",
-                          }}
-                        >
-                          CALL OR WHATSAPP FOR ROOMS
-                        </div>
-
-                        <div className="flex flex-col items-center gap-1.5 pt-1">
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white sm:h-9 sm:w-9"
-                              style={{ backgroundColor: scheme.phoneAccent }}
-                            >
-                              <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                            </span>
-                            <span
-                              className="font-display font-extrabold leading-none tracking-tight tabular-nums"
-                              style={{
-                                color: scheme.phoneText,
-                                fontSize: "clamp(1.6rem, 4.4vw, 3.1rem)",
-                              }}
-                            >
-                              {formatIndianPhone(settings.phonePrimary)}
-                            </span>
-                          </div>
-
-                          <div
-                            className="h-px w-full opacity-20"
-                            style={{ backgroundColor: scheme.footerBg }}
-                          />
-
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white sm:h-9 sm:w-9"
-                              style={{ backgroundColor: scheme.qrHeaderBg }}
-                            >
-                              <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                            </span>
-                            <span
-                              className="font-display font-extrabold leading-none tracking-tight tabular-nums"
-                              style={{
-                                color: scheme.phoneText,
-                                fontSize: "clamp(1.6rem, 4.4vw, 3.1rem)",
-                              }}
-                            >
-                              {formatIndianPhone(settings.phoneSecondary)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Footer */}
-                      <div
-                        className="flex flex-col items-center justify-center px-3 text-center"
-                        style={{ height: "18.5%", backgroundColor: scheme.footerBg }}
-                      >
-                        <p
-                          className="font-extrabold uppercase tracking-wide"
-                          style={{
-                            color: scheme.footerText,
-                            fontSize: "clamp(0.6rem, 1.45vw, 1.05rem)",
-                          }}
-                        >
-                          {settings.address}
-                        </p>
-                        <p
-                          className="mt-0.5 font-bold"
-                          style={{
-                            color: scheme.footerAccent,
-                            fontSize: "clamp(0.48rem, 0.95vw, 0.72rem)",
-                          }}
-                        >
-                          {amenitiesStrip}
-                        </p>
                       </div>
                     </div>
-                  ) : (
-                    /* PORTRAIT 2x3 FT PREVIEW (NO QR) */
-                    <div className="flex h-full flex-col">
-                      <div
-                        className="flex items-center justify-center px-3"
-                        style={{ height: "22%", backgroundColor: scheme.headerBg }}
-                      >
-                        <div
-                          className="flex h-[84%] w-full flex-col items-center justify-center gap-1"
-                          style={{ border: `2px solid ${scheme.headerBorder}` }}
-                        >
-                          {settings.isNewlyBuilt && (
-                            <span
-                              className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider"
-                              style={{
-                                backgroundColor: scheme.ribbonBg,
-                                color: scheme.ribbonText,
-                              }}
-                            >
-                              BRAND NEW
-                            </span>
-                          )}
-                          <span
-                            className="font-display text-5xl font-extrabold leading-none tracking-[0.06em]"
-                            style={{ color: scheme.headerText }}
-                          >
-                            {settings.headline}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div
-                        className="flex items-center justify-center px-2"
-                        style={{ height: "11%", backgroundColor: scheme.ribbonBg }}
+                    {/* PG FOR BOYS / GIRLS YELLOW RIBBON */}
+                    <div
+                      className="flex items-center justify-center px-3"
+                      style={{
+                        height: isPortrait ? "13%" : "13.5%",
+                        backgroundColor: scheme.ribbonBg,
+                      }}
+                    >
+                      <span
+                        className="font-display font-extrabold uppercase tracking-wide"
+                        style={{
+                          color: scheme.ribbonText,
+                          fontSize: isPortrait
+                            ? "clamp(1rem, 2.8vw, 1.5rem)"
+                            : "clamp(0.95rem, 2.6vw, 1.9rem)",
+                        }}
                       >
+                        {settings.subtitle}
+                      </span>
+                    </div>
+
+                    {/* TWO HUGE PHONE NUMBERS */}
+                    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-2">
+                      <div className="flex items-center gap-3">
                         <span
-                          className="font-display text-xl font-extrabold uppercase tracking-wide"
-                          style={{ color: scheme.ribbonText }}
-                        >
-                          {settings.subtitle}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-4">
-                        <div
-                          className="w-[88%] py-1.5 text-center text-xs font-extrabold uppercase tracking-wider text-white"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white sm:h-11 sm:w-11"
                           style={{ backgroundColor: scheme.phoneAccent }}
                         >
-                          CALL OR WHATSAPP FOR ROOMS
-                        </div>
-
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className="flex h-8 w-8 items-center justify-center rounded-full text-white"
-                              style={{ backgroundColor: scheme.phoneAccent }}
-                            >
-                              <Phone className="h-4 w-4" />
-                            </span>
-                            <span
-                              className="font-display text-3xl font-extrabold leading-none tabular-nums"
-                              style={{ color: scheme.phoneText }}
-                            >
-                              {formatIndianPhone(settings.phonePrimary)}
-                            </span>
-                          </div>
-
-                          <div
-                            className="h-px w-full opacity-20"
-                            style={{ backgroundColor: scheme.footerBg }}
-                          />
-
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className="flex h-8 w-8 items-center justify-center rounded-full text-white"
-                              style={{ backgroundColor: scheme.qrHeaderBg }}
-                            >
-                              <Phone className="h-4 w-4" />
-                            </span>
-                            <span
-                              className="font-display text-3xl font-extrabold leading-none tabular-nums"
-                              style={{ color: scheme.phoneText }}
-                            >
-                              {formatIndianPhone(settings.phoneSecondary)}
-                            </span>
-                          </div>
-                        </div>
+                          <Phone className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </span>
+                        <span
+                          className="font-display font-extrabold leading-none tracking-tight tabular-nums"
+                          style={{
+                            color: scheme.phoneText,
+                            fontSize: isPortrait
+                              ? "clamp(1.8rem, 5vw, 2.5rem)"
+                              : "clamp(1.9rem, 5.4vw, 3.8rem)",
+                          }}
+                        >
+                          {formatIndianPhone(settings.phonePrimary)}
+                        </span>
                       </div>
 
                       <div
-                        className="flex flex-col items-center justify-center px-3 text-center"
-                        style={{ height: "21.5%", backgroundColor: scheme.footerBg }}
-                      >
-                        <p
-                          className="text-xs font-extrabold uppercase tracking-wide"
-                          style={{ color: scheme.footerText }}
+                        className="h-px w-[75%] opacity-20"
+                        style={{ backgroundColor: scheme.footerBg }}
+                      />
+
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white sm:h-11 sm:w-11"
+                          style={{ backgroundColor: scheme.qrHeaderBg }}
                         >
-                          {settings.address}
-                        </p>
-                        <p
-                          className="mt-1.5 text-[10px] font-bold leading-snug"
-                          style={{ color: scheme.footerAccent }}
+                          <Phone className="h-4 w-4 sm:h-5 sm:w-5" />
+                        </span>
+                        <span
+                          className="font-display font-extrabold leading-none tracking-tight tabular-nums"
+                          style={{
+                            color: scheme.phoneText,
+                            fontSize: isPortrait
+                              ? "clamp(1.8rem, 5vw, 2.5rem)"
+                              : "clamp(1.9rem, 5.4vw, 3.8rem)",
+                          }}
                         >
-                          {amenitiesStrip}
-                        </p>
+                          {formatIndianPhone(settings.phoneSecondary)}
+                        </span>
                       </div>
                     </div>
-                  )}
+
+                    {/* ADDRESS-ONLY FOOTER */}
+                    <div
+                      className="flex items-center justify-center px-3 text-center"
+                      style={{
+                        height: isPortrait ? "17%" : "13.5%",
+                        backgroundColor: scheme.footerBg,
+                      }}
+                    >
+                      <p
+                        className="font-extrabold uppercase tracking-wide"
+                        style={{
+                          color: scheme.footerText,
+                          fontSize: isPortrait
+                            ? "clamp(0.75rem, 2vw, 1rem)"
+                            : "clamp(0.7rem, 1.65vw, 1.2rem)",
+                        }}
+                      >
+                        {settings.address}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -404,7 +268,7 @@ export function BoardStudio({ settings }: BoardStudioProps) {
 
               <div>
                 <Label className="text-xs font-extrabold uppercase tracking-wider text-[#5A677A]">
-                  2. Orientation &amp; Print Size
+                  2. Print Size
                 </Label>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {(Object.keys(BOARD_SIZE_SPECS) as BoardSizeId[]).map((id) => {
@@ -444,7 +308,7 @@ export function BoardStudio({ settings }: BoardStudioProps) {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#D80B24] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#b80322]"
               >
                 <Download className="h-4 w-4" />
-                <span>Download Selected PDF ({sizeSpec.label})</span>
+                <span>Download PDF ({sizeSpec.label})</span>
               </a>
             </CardContent>
           </Card>

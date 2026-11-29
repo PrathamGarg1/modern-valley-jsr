@@ -159,11 +159,6 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
   const address = toWinAnsiSafe(
     input.address || "House No. 78, Modern Valley, Khanpur, Near CU",
   ).toUpperCase();
-  const cleanAmenities = input.amenities
-    .slice(0, 6)
-    .map((a) => toWinAnsiSafe(a))
-    .filter(Boolean);
-  const amenitiesLine = cleanAmenities.join("   |   ");
 
   const cHeaderBg = hexToRgb(scheme.headerBg);
   const cHeaderText = hexToRgb(scheme.headerText);
@@ -176,7 +171,6 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
   const cQrHeaderBg = hexToRgb(scheme.qrHeaderBg);
   const cFooterBg = hexToRgb(scheme.footerBg);
   const cFooterText = hexToRgb(scheme.footerText);
-  const cFooterAccent = hexToRgb(scheme.footerAccent);
 
   // Full background canvas
   page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: cBodyBg });
@@ -193,14 +187,15 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
   });
 
   if (!isPortrait) {
-    // HORIZONTAL / LANDSCAPE LAYOUT (3x2 ft, 4x3 ft, A3) — CLEAN CENTERED NO-QR DESIGN
-    const headerH = H * 0.245;
-    const ribbonH = H * 0.125;
-    const footerH = H * 0.185;
+    // HORIZONTAL 3x2 FT (4x3 FT / A3) — ULTRA-BOLD, MAXIMUM LONG-DISTANCE VISIBILITY
+    // Only 4 crisp elements: HUGE TO-LET, PG FOR BOYS / GIRLS, TWO HUGE NUMBERS, ADDRESS
+    const headerH = H * 0.34;
+    const ribbonH = H * 0.135;
+    const footerH = H * 0.135;
     const bodyY = footerH;
     const bodyH = H - headerH - ribbonH - footerH;
 
-    // 1. TOP TO-LET HEADER
+    // 1. MASSIVE TO-LET RED HEADER
     page.drawRectangle({
       x: outerBorder,
       y: H - headerH,
@@ -215,48 +210,21 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       width: W - (outerBorder + innerPad) * 2,
       height: headerH - outerBorder - innerPad * 2,
       borderColor: cHeaderBorder,
-      borderWidth: Math.max(3, H * 0.004),
+      borderWidth: Math.max(3, H * 0.0045),
     });
 
-    const headlineSize = fitFontSize(fontBold, headline, W * 0.6, headerH * 0.72, 24);
+    const headlineSize = fitFontSize(fontBold, headline, W * 0.86, headerH * 0.82, 36);
     drawCenteredText(
       page,
       fontBold,
       headline,
       W / 2,
-      H - headerH + (headerH - headlineSize * 0.74) / 2,
+      H - headerH + (headerH - outerBorder - headlineSize * 0.72) / 2,
       headlineSize,
       cHeaderText,
     );
 
-    if (input.isNewlyBuilt) {
-      const badgeText = "BRAND NEW";
-      const badgeW = W * 0.155;
-      const badgeH = headerH * 0.34;
-      const badgeX = W - outerBorder - innerPad * 2.2 - badgeW;
-      const badgeY = H - headerH + (headerH - badgeH) / 2;
-      page.drawRectangle({
-        x: badgeX,
-        y: badgeY,
-        width: badgeW,
-        height: badgeH,
-        color: cRibbonBg,
-        borderColor: cHeaderBorder,
-        borderWidth: Math.max(2, H * 0.003),
-      });
-      const badgeFontSize = fitFontSize(fontBold, badgeText, badgeW * 0.84, badgeH * 0.5, 10);
-      drawCenteredText(
-        page,
-        fontBold,
-        badgeText,
-        badgeX + badgeW / 2,
-        badgeY + (badgeH - badgeFontSize * 0.72) / 2,
-        badgeFontSize,
-        cRibbonText,
-      );
-    }
-
-    // 2. PG FOR BOYS / GIRLS RIBBON
+    // 2. BOLD PG FOR BOYS / GIRLS YELLOW RIBBON
     const ribbonY = H - headerH - ribbonH;
     page.drawRectangle({
       x: outerBorder,
@@ -265,7 +233,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: ribbonH,
       color: cRibbonBg,
     });
-    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.9, ribbonH * 0.58, 16);
+    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.9, ribbonH * 0.62, 18);
     drawCenteredText(
       page,
       fontBold,
@@ -276,54 +244,31 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cRibbonText,
     );
 
-    // 3. FULL-WIDTH CENTERED CALL / WHATSAPP + HUGE PHONE NUMBERS
-    const callLabel = "CALL OR WHATSAPP FOR ROOMS";
-    const pillW = W * 0.68;
-    const pillX = (W - pillW) / 2;
-    const callLabelSize = fitFontSize(fontBold, callLabel, pillW * 0.9, bodyH * 0.1, 14);
-    const pillH = callLabelSize * 1.9;
-    const pillY = bodyY + bodyH * 0.74;
-
-    page.drawRectangle({
-      x: pillX,
-      y: pillY,
-      width: pillW,
-      height: pillH,
-      color: cPhoneAccent,
-    });
-    drawCenteredText(
-      page,
-      fontBold,
-      callLabel,
-      W / 2,
-      pillY + (pillH - callLabelSize * 0.72) / 2,
-      callLabelSize,
-      rgb(1, 1, 1),
-    );
-
-    // Super-sized centered phone numbers for maximum roadside legibility
-    const phoneMaxSize = bodyH * 0.255;
-    const iconRadiusEst = phoneMaxSize * 0.35;
-    const availPhoneTextW = W * 0.8 - iconRadiusEst * 2.7;
+    // 3. MASSIVE CENTERED PHONE NUMBERS (NO EXTRA CALL/WHATSAPP LINE)
+    const phoneMaxSize = bodyH * 0.385;
+    const iconRadiusEst = phoneMaxSize * 0.34;
+    const availPhoneTextW = W * 0.84 - iconRadiusEst * 2.6;
     const phoneSize = Math.min(
-      fitFontSize(fontBold, phone1, availPhoneTextW, phoneMaxSize, 24),
-      fitFontSize(fontBold, phone2, availPhoneTextW, phoneMaxSize, 24),
+      fitFontSize(fontBold, phone1, availPhoneTextW, phoneMaxSize, 28),
+      fitFontSize(fontBold, phone2, availPhoneTextW, phoneMaxSize, 28),
     );
-    const iconRadius = phoneSize * 0.35;
+    const iconRadius = phoneSize * 0.34;
     const maxPhoneW = Math.max(
       fontBold.widthOfTextAtSize(phone1, phoneSize),
       fontBold.widthOfTextAtSize(phone2, phoneSize),
     );
-    const blockW = iconRadius * 2.55 + maxPhoneW;
+    const blockW = iconRadius * 2.5 + maxPhoneW;
     const blockLeft = (W - blockW) / 2;
-    const phoneTextX = blockLeft + iconRadius * 2.55;
+    const phoneTextX = blockLeft + iconRadius * 2.5;
 
-    const phone1Y = bodyY + bodyH * 0.43;
+    // Upper phone number
+    const row1CenterY = bodyY + bodyH * 0.73;
+    const phone1Y = row1CenterY - phoneSize * 0.36;
     drawPhoneBadge(
       page,
       fontBold,
       blockLeft + iconRadius,
-      phone1Y + phoneSize * 0.36,
+      row1CenterY,
       iconRadius,
       cPhoneAccent,
       rgb(1, 1, 1),
@@ -336,23 +281,25 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cPhoneText,
     });
 
-    // Subtle divider centered between phone numbers
-    const divW = Math.max(blockW, pillW * 0.88);
+    // Clean subtle horizontal divider centered vertically in body
+    const divW = Math.min(W * 0.78, blockW * 1.06);
     page.drawRectangle({
       x: (W - divW) / 2,
-      y: bodyY + bodyH * 0.365,
+      y: bodyY + bodyH * 0.5,
       width: divW,
-      height: Math.max(1.5, H * 0.0022),
+      height: Math.max(2, H * 0.0025),
       color: cFooterBg,
       opacity: 0.16,
     });
 
-    const phone2Y = bodyY + bodyH * 0.11;
+    // Lower phone number
+    const row2CenterY = bodyY + bodyH * 0.27;
+    const phone2Y = row2CenterY - phoneSize * 0.36;
     drawPhoneBadge(
       page,
       fontBold,
       blockLeft + iconRadius,
-      phone2Y + phoneSize * 0.36,
+      row2CenterY,
       iconRadius,
       cQrHeaderBg,
       rgb(1, 1, 1),
@@ -365,7 +312,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cPhoneText,
     });
 
-    // 4. BOTTOM ADDRESS & FACILITIES FOOTER
+    // 4. CLEAN ADDRESS-ONLY NAVY FOOTER (NO FACILITIES LINE)
     page.drawRectangle({
       x: outerBorder,
       y: outerBorder,
@@ -374,38 +321,25 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       color: cFooterBg,
     });
 
-    const addrSize = fitFontSize(fontBold, address, W * 0.9, footerH * 0.34, 12);
+    const addrSize = fitFontSize(fontBold, address, W * 0.92, footerH * 0.48, 14);
     drawCenteredText(
       page,
       fontBold,
       address,
       W / 2,
-      outerBorder + footerH * 0.56,
+      outerBorder + (footerH - outerBorder - addrSize * 0.72) / 2,
       addrSize,
       cFooterText,
     );
-
-    if (amenitiesLine) {
-      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.9, footerH * 0.215, 9);
-      drawCenteredText(
-        page,
-        fontBold,
-        amenitiesLine,
-        W / 2,
-        outerBorder + footerH * 0.22,
-        amenSize,
-        cFooterAccent,
-      );
-    }
   } else {
-    // VERTICAL / PORTRAIT LAYOUT (2x3 ft Standee / Pillar) — BALANCED NO-QR DESIGN
-    const headerH = H * 0.22;
-    const ribbonH = H * 0.11;
-    const footerH = H * 0.215;
+    // VERTICAL / PORTRAIT LAYOUT (2x3 ft) — SAME CLEAN 4-ELEMENT DESIGN
+    const headerH = H * 0.28;
+    const ribbonH = H * 0.13;
+    const footerH = H * 0.17;
     const bodyY = footerH;
     const bodyH = H - headerH - ribbonH - footerH;
 
-    // 1. HEADER
+    // 1. MASSIVE TO-LET HEADER
     page.drawRectangle({
       x: outerBorder,
       y: H - headerH,
@@ -422,56 +356,18 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       borderColor: cHeaderBorder,
       borderWidth: Math.max(3, W * 0.005),
     });
+    const headlineSize = fitFontSize(fontBold, headline, W * 0.86, headerH * 0.72, 32);
+    drawCenteredText(
+      page,
+      fontBold,
+      headline,
+      W / 2,
+      H - headerH + (headerH - outerBorder - headlineSize * 0.72) / 2,
+      headlineSize,
+      cHeaderText,
+    );
 
-    if (input.isNewlyBuilt) {
-      // Crisp BRAND NEW badge centered neatly above TO-LET
-      const badgeText = "BRAND NEW";
-      const badgeW = W * 0.32;
-      const badgeH = headerH * 0.17;
-      const badgeX = (W - badgeW) / 2;
-      const badgeY = H - outerBorder - innerPad * 1.9 - badgeH;
-      page.drawRectangle({
-        x: badgeX,
-        y: badgeY,
-        width: badgeW,
-        height: badgeH,
-        color: cRibbonBg,
-      });
-      const badgeFontSize = fitFontSize(fontBold, badgeText, badgeW * 0.84, badgeH * 0.58, 10);
-      drawCenteredText(
-        page,
-        fontBold,
-        badgeText,
-        W / 2,
-        badgeY + (badgeH - badgeFontSize * 0.72) / 2,
-        badgeFontSize,
-        cRibbonText,
-      );
-
-      const headlineSize = fitFontSize(fontBold, headline, W * 0.84, headerH * 0.56, 26);
-      drawCenteredText(
-        page,
-        fontBold,
-        headline,
-        W / 2,
-        H - headerH + innerPad + (badgeY - (H - headerH + innerPad) - headlineSize * 0.72) / 2,
-        headlineSize,
-        cHeaderText,
-      );
-    } else {
-      const headlineSize = fitFontSize(fontBold, headline, W * 0.84, headerH * 0.62, 26);
-      drawCenteredText(
-        page,
-        fontBold,
-        headline,
-        W / 2,
-        H - headerH + (headerH - headlineSize * 0.72) / 2,
-        headlineSize,
-        cHeaderText,
-      );
-    }
-
-    // 2. RIBBON (PG FOR BOYS / GIRLS)
+    // 2. PG FOR BOYS / GIRLS RIBBON
     const ribbonY = H - headerH - ribbonH;
     page.drawRectangle({
       x: outerBorder,
@@ -480,7 +376,7 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: ribbonH,
       color: cRibbonBg,
     });
-    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.88, ribbonH * 0.48, 16);
+    const subtitleSize = fitFontSize(fontBold, subtitle, W * 0.9, ribbonH * 0.52, 16);
     drawCenteredText(
       page,
       fontBold,
@@ -491,34 +387,10 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       cRibbonText,
     );
 
-    // 3. BALANCED VERTICAL CALL + HUGE PHONE NUMBERS
-    const callLabel = "CALL OR WHATSAPP FOR ROOMS";
-    const pillW = W * 0.84;
-    const pillX = (W - pillW) / 2;
-    const callLabelSize = fitFontSize(fontBold, callLabel, pillW * 0.9, bodyH * 0.068, 14);
-    const pillH = callLabelSize * 2.1;
-    const pillY = bodyY + bodyH * 0.76;
-
-    page.drawRectangle({
-      x: pillX,
-      y: pillY,
-      width: pillW,
-      height: pillH,
-      color: cPhoneAccent,
-    });
-    drawCenteredText(
-      page,
-      fontBold,
-      callLabel,
-      W / 2,
-      pillY + (pillH - callLabelSize * 0.72) / 2,
-      callLabelSize,
-      rgb(1, 1, 1),
-    );
-
+    // 3. TWO HUGE PHONE NUMBERS
     const phoneSize = Math.min(
-      fitFontSize(fontBold, phone1, W * 0.74, bodyH * 0.175, 24),
-      fitFontSize(fontBold, phone2, W * 0.74, bodyH * 0.175, 24),
+      fitFontSize(fontBold, phone1, W * 0.74, bodyH * 0.24, 26),
+      fitFontSize(fontBold, phone2, W * 0.74, bodyH * 0.24, 26),
     );
     const iconRadius = phoneSize * 0.35;
     const maxPhoneW = Math.max(
@@ -529,53 +401,52 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
     const blockLeft = (W - blockW) / 2;
     const phoneTextX = blockLeft + iconRadius * 2.55;
 
-    const phone1Y = bodyY + bodyH * 0.48;
+    const row1CenterY = bodyY + bodyH * 0.7;
     drawPhoneBadge(
       page,
       fontBold,
       blockLeft + iconRadius,
-      phone1Y + phoneSize * 0.35,
+      row1CenterY,
       iconRadius,
       cPhoneAccent,
       rgb(1, 1, 1),
     );
     page.drawText(phone1, {
       x: phoneTextX,
-      y: phone1Y,
+      y: row1CenterY - phoneSize * 0.36,
       size: phoneSize,
       font: fontBold,
       color: cPhoneText,
     });
 
-    // Subtle divider between the two phone numbers
     page.drawRectangle({
-      x: pillX,
-      y: bodyY + bodyH * 0.39,
-      width: pillW,
-      height: Math.max(1.8, H * 0.0018),
+      x: W * 0.1,
+      y: bodyY + bodyH * 0.5,
+      width: W * 0.8,
+      height: Math.max(2, H * 0.002),
       color: cFooterBg,
       opacity: 0.16,
     });
 
-    const phone2Y = bodyY + bodyH * 0.17;
+    const row2CenterY = bodyY + bodyH * 0.3;
     drawPhoneBadge(
       page,
       fontBold,
       blockLeft + iconRadius,
-      phone2Y + phoneSize * 0.35,
+      row2CenterY,
       iconRadius,
       cQrHeaderBg,
       rgb(1, 1, 1),
     );
     page.drawText(phone2, {
       x: phoneTextX,
-      y: phone2Y,
+      y: row2CenterY - phoneSize * 0.36,
       size: phoneSize,
       font: fontBold,
       color: cPhoneText,
     });
 
-    // 4. FOOTER (LARGE ADDRESS + EXACT 5 FACILITIES)
+    // 4. ADDRESS-ONLY NAVY FOOTER
     page.drawRectangle({
       x: outerBorder,
       y: outerBorder,
@@ -583,21 +454,20 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
       height: footerH - outerBorder,
       color: cFooterBg,
     });
-
     const addrParts = address.split(",").map((s) => s.trim()).filter(Boolean);
     if (addrParts.length >= 3) {
       const addrLine1 = addrParts.slice(0, 2).join(", ");
       const addrLine2 = addrParts.slice(2).join(", ");
       const addrSize = Math.min(
-        fitFontSize(fontBold, addrLine1, W * 0.88, footerH * 0.17, 14),
-        fitFontSize(fontBold, addrLine2, W * 0.88, footerH * 0.17, 14),
+        fitFontSize(fontBold, addrLine1, W * 0.88, footerH * 0.28, 16),
+        fitFontSize(fontBold, addrLine2, W * 0.88, footerH * 0.28, 16),
       );
       drawCenteredText(
         page,
         fontBold,
         addrLine1,
         W / 2,
-        outerBorder + footerH * 0.74,
+        outerBorder + footerH * 0.58,
         addrSize,
         cFooterText,
       );
@@ -606,69 +476,20 @@ export async function generateBoardPdfBytes(input: BoardPdfInput): Promise<Uint8
         fontBold,
         addrLine2,
         W / 2,
-        outerBorder + footerH * 0.56,
+        outerBorder + footerH * 0.24,
         addrSize,
         cFooterText,
       );
     } else {
-      const addrSize = fitFontSize(fontBold, address, W * 0.88, footerH * 0.2, 12);
+      const addrSize = fitFontSize(fontBold, address, W * 0.9, footerH * 0.32, 14);
       drawCenteredText(
         page,
         fontBold,
         address,
         W / 2,
-        outerBorder + footerH * 0.65,
+        outerBorder + (footerH - outerBorder - addrSize * 0.72) / 2,
         addrSize,
         cFooterText,
-      );
-    }
-
-    // Subtle yellow separator inside footer
-    page.drawRectangle({
-      x: W * 0.12,
-      y: outerBorder + footerH * 0.48,
-      width: W * 0.76,
-      height: Math.max(1.5, H * 0.0012),
-      color: cFooterAccent,
-      opacity: 0.45,
-    });
-
-    if (cleanAmenities.length >= 4) {
-      const splitAt = Math.floor(cleanAmenities.length / 2);
-      const line1 = cleanAmenities.slice(0, splitAt).join("   |   ");
-      const line2 = cleanAmenities.slice(splitAt).join("   |   ");
-      const lineSize = Math.min(
-        fitFontSize(fontBold, line1, W * 0.88, footerH * 0.125, 10),
-        fitFontSize(fontBold, line2, W * 0.88, footerH * 0.125, 10),
-      );
-      drawCenteredText(
-        page,
-        fontBold,
-        line1,
-        W / 2,
-        outerBorder + footerH * 0.31,
-        lineSize,
-        cFooterAccent,
-      );
-      drawCenteredText(
-        page,
-        fontBold,
-        line2,
-        W / 2,
-        outerBorder + footerH * 0.14,
-        lineSize,
-        cFooterAccent,
-      );
-    } else if (amenitiesLine) {
-      const amenSize = fitFontSize(fontBold, amenitiesLine, W * 0.88, footerH * 0.14, 10);
-      drawCenteredText(
-        page,
-        fontBold,
-        amenitiesLine,
-        W / 2,
-        outerBorder + footerH * 0.22,
-        amenSize,
-        cFooterAccent,
       );
     }
   }
